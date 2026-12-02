@@ -767,7 +767,7 @@
   function L(s) { try { return window.kgTranslateLabel ? window.kgTranslateLabel(s) : s; } catch (e) { return s; } }
   function shGroup() { return L('Группа ' + selectedStudyGroup + (typeof group !== 'undefined' && group !== 'all' ? ' · ' + group + '-я подгруппа' : '')); }
   function shareCard(spec) {
-    var W = 1080, P = 72, IW = W - P * 2, F = getComputedStyle(document.documentElement).getPropertyValue('--kg-font').trim() || 'system-ui, sans-serif';
+    var W = 1080, P = 72, IW = W - P * 2, F = 'Inter, system-ui, sans-serif';
     var cv = document.createElement('canvas'); cv.width = W;
     var x = cv.getContext('2d');
     var font = function (w, s) { x.font = w + ' ' + s + 'px ' + F; };
