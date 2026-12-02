@@ -255,7 +255,11 @@
     document.body.classList.add('cx-dr-open');
     ['kgHome', 'kgPage', 'kgSubBar', 'kgTabbar'].forEach(function (id) { var el = $(id); if (el) el.inert = true; });
     var mb = $('kgMenuB'); if (mb) mb.setAttribute('aria-expanded', 'true');
-    setTimeout(function () { var f = document.querySelector('#cxSide .cx-nav.on') || document.querySelector('#cxSide .cx-nav'); if (f) f.focus({ preventScroll: true }); }, 60);
+    setTimeout(function () {
+      if (!document.body.classList.contains('cx-dr-open')) return;
+      var f = document.querySelector('#cxSide .cx-nav.on') || document.querySelector('#cxSide .cx-nav');
+      if (f) f.focus({ preventScroll: true });
+    }, 60);
   }
   function closeSide() {
     if (!document.body.classList.contains('cx-dr-open')) return;
@@ -288,11 +292,16 @@
     renderTabs();
   }
 
+  function selectScheduleDay(key) {
+    state.date = key;
+    if (state.dayFrom === 'home') state.homeWeekDate = key;
+  }
   function shift(n) {
     haptic('sel');
     state.open = null;
-    state.date = addDays(state.date, state.week ? n * 7 : n);
-    if (!state.week && dow(state.date) === 6) state.date = addDays(state.date, n > 0 ? 1 : -1);
+    var key = addDays(state.date, state.week ? n * 7 : n);
+    if (!state.week && dow(key) === 6) key = addDays(key, n > 0 ? 1 : -1);
+    selectScheduleDay(key);
     render(n);
   }
 
@@ -594,36 +603,40 @@
           ((option[0] === '1') === week) + '">' + option[1] + '</button>';
       }).join('') + '</div>';
   }
-  function cxHome() {
+  function cxHome(desktop) {
     var t = today(), now = kazanClockMinutes(), sl = liveOf(t);
     var live = sl.find(function (s) { return mins(s[0].start) <= now && now < mins(s[0].end); });
     var rest = sl.filter(function (s) { return mins(s[0].start) > now; }), next = rest[0];
-    var hero = '', bento = '', list = '', deco = '<i class="kg-glow"></i><i class="kg-sheen"></i>';
+    var hero = '', bento = '', list = '', phase;
     if (live) {
+      phase = 'live';
       var e = live[0], len = Math.max(1, mins(e.end) - mins(e.start)), left = mins(e.end) - now, C = 182.2, off = (C * left / len).toFixed(1), nm = namesOf(live);
       var rb = left >= 60 ? '<b>' + Math.floor(left / 60) + ' ч</b><span>' + (left % 60) + ' мин</span>' : '<b>' + left + '</b><span>мин</span>';
-      hero = '<section class="cx-hero">' + deco + '<div class="cx-ht"><div class="cx-col"><span class="cx-pill"><span class="cx-pulse"></span>Сейчас · ' + kindName(e).toLowerCase() + '</span><div class="cx-h1">' + esc(nm[0]) + (nm.length > 1 ? ' <span style="opacity:.75">+' + (nm.length - 1) + '</span>' : '') + '</div><div class="cx-hs">' + esc(e.start) + ' – ' + esc(e.end) + (placeOf(e).chip ? ' · ' + esc(placeOf(e).chip) : '') + '</div></div>' +
+      hero = '<div class="cx-ht"><div class="cx-col"><span class="cx-pill"><span class="cx-pulse"></span>Сейчас · ' + kindName(e).toLowerCase() + '</span><div class="cx-h1">' + esc(nm[0]) + (nm.length > 1 ? ' <span style="opacity:.75">+' + (nm.length - 1) + '</span>' : '') + '</div><div class="cx-hs">' + esc(e.start) + ' – ' + esc(e.end) + (placeOf(e).chip ? ' · ' + esc(placeOf(e).chip) : '') + '</div></div>' +
         '<div class="cx-ring" role="img" aria-label="До конца пары ' + dur(left) + '"><svg viewBox="0 0 72 72"><circle cx="36" cy="36" r="29" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="7"/><circle cx="36" cy="36" r="29" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-dasharray="' + C + '" stroke-dashoffset="' + off + '"/></svg><div>' + rb + '</div></div></div>' +
-        (next ? '<div class="cx-next"><span>Далее: <b>' + esc(namesOf(next)[0]) + '</b></span><b>' + esc(next[0].start) + '</b></div>' : '<div class="cx-next"><span>Это последняя пара сегодня</span></div>') + '</section>';
+        (next ? '<div class="cx-next"><span>Далее: <b>' + esc(namesOf(next)[0]) + '</b></span><b>' + esc(next[0].start) + '</b></div>' : '<div class="cx-next"><span>Это последняя пара сегодня</span></div>');
     } else if (sl.length && now < mins(sl[0][0].start)) {
+      phase = 'morning';
       var segs = sl.map(function (s, i) { return (i ? '<i class="gap" style="flex:' + Math.max(4, mins(s[0].start) - mins(sl[i - 1][0].end)) + '"></i>' : '') + '<i class="' + (i ? '' : 'on') + '" style="flex:' + Math.max(1, mins(s[0].end) - mins(s[0].start)) + '"></i>'; }).join('');
-      hero = '<section class="cx-hero is-morning">' + SUN + '<i class="kg-sheen"></i><div class="cx-col" style="gap:4px"><span class="cx-pill">Пары ещё не начались</span><span class="cx-hs" style="margin-top:8px">До первой пары</span><span class="cx-big">' + dur(mins(sl[0][0].start) - now) + '</span></div>' +
-        '<div class="cx-seg" aria-hidden="true">' + segs + '</div><div class="cx-segl"><span>' + esc(sl[0][0].start) + '</span><span>' + countLabel(sl) + '</span><span>' + esc(sl[sl.length - 1][0].end) + '</span></div>' + cxFirst(sl[0], 'Первая') + '</section>';
+      hero = '<div class="cx-col" style="gap:4px"><span class="cx-pill">Пары ещё не начались</span><span class="cx-hs" style="margin-top:8px">До первой пары</span><span class="cx-big">' + dur(mins(sl[0][0].start) - now) + '</span></div>' +
+        '<div class="cx-seg" aria-hidden="true">' + segs + '</div><div class="cx-segl"><span>' + esc(sl[0][0].start) + '</span><span>' + countLabel(sl) + '</span><span>' + esc(sl[sl.length - 1][0].end) + '</span></div>' + cxFirst(sl[0], 'Первая');
       list = '<div class="cx-sh"><h2>План на сегодня</h2><button type="button" data-cx="day" data-d="' + t + '">Весь день ›</button></div>' + cxRowsBrk(lessonsFor(t), t, 'первая');
     } else if (next) {
+      phase = 'break';
       /* полоса перерыва: от конца прошлой пары до начала следующей */
       var pe = 0; sl.forEach(function (s) { var en = mins(s[0].end); if (en <= now && en > pe) pe = en; });
       var bl = mins(next[0].start) - pe, bp = Math.max(0, Math.min(100, Math.round((now - pe) / Math.max(1, bl) * 100)));
       var bpb = pe ? '<div class="cx-pb" role="progressbar" aria-label="Перерыв" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + bp + '"><i style="width:' + bp + '%"></i></div><div class="cx-segl"><span>' + hm(pe) + '</span><span>перерыв ' + dur(bl) + '</span><span>' + esc(next[0].start) + '</span></div>' : '';
-      hero = '<section class="cx-hero is-break">' + deco + '<div class="cx-col" style="gap:4px"><span class="cx-pill">' + ic('cup') + 'Перерыв</span><span class="cx-hs" style="margin-top:8px">До следующей пары</span><span class="cx-big">' + dur(mins(next[0].start) - now) + '</span></div>' + bpb + cxFirst(next, 'Далее') + '</section>';
+      hero = '<div class="cx-col" style="gap:4px"><span class="cx-pill">' + ic('cup') + 'Перерыв</span><span class="cx-hs" style="margin-top:8px">До следующей пары</span><span class="cx-big">' + dur(mins(next[0].start) - now) + '</span></div>' + bpb + cxFirst(next, 'Далее');
     } else {
+      phase = sl.length ? 'done' : 'free';
       var nd = nextStudy(t), lbl = nd ? (nd.key === addDays(t, 1) ? 'Завтра' : dShort(nd.key)) + ' · первая' : '', sb = semBounds(t);
       var freeHead = sb.w < 1 ? [ic('cal') + 'Семестр ещё не начался', 'Пары начнутся ' + dayMonth(sb.start), 'Расписание семестра «' + sem().title + '» уже опубликовано']
         : sb.w > LAST_WEEK ? [ic('cal') + 'Вне опубликованного расписания', 'Расписания на сегодня нет', 'Опубликованы недели 1–' + LAST_WEEK + ', до ' + dayMonth(sb.end)]
         : [ic('sun') + (lessonsFor(t).length ? 'Пары отменены' : dow(t) >= 5 ? 'Выходной' : 'Свободный день'), 'Сегодня пар нет', 'Можно отдохнуть'];
       hero = sl.length
-        ? '<section class="cx-hero is-done">' + deco + '<div class="cx-col"><span class="cx-pill">' + ic('moon') + 'Пары закончились</span><div class="cx-h1">На сегодня всё</div><div class="cx-hs">Последняя закончилась в ' + esc(sl[sl.length - 1][0].end) + '</div></div>' + (nd ? cxFirst(nd.sl[0], lbl) : '') + '</section>'
-        : '<section class="cx-hero is-free">' + deco + '<div class="cx-col"><span class="cx-pill">' + freeHead[0] + '</span><div class="cx-h1">' + freeHead[1] + '</div><div class="cx-hs">' + freeHead[2] + '</div></div>' + (nd ? cxFirst(nd.sl[0], lbl) : '') + '</section>';
+        ? '<div class="cx-col"><span class="cx-pill">' + ic('moon') + 'Пары закончились</span><div class="cx-h1">На сегодня всё</div><div class="cx-hs">Последняя закончилась в ' + esc(sl[sl.length - 1][0].end) + '</div></div>' + (nd ? cxFirst(nd.sl[0], lbl) : '')
+        : '<div class="cx-col"><span class="cx-pill">' + freeHead[0] + '</span><div class="cx-h1">' + freeHead[1] + '</div><div class="cx-hs">' + freeHead[2] + '</div></div>' + (nd ? cxFirst(nd.sl[0], lbl) : '');
       if (nd) list = '<div class="cx-sh"><h2>' + (nd.key === addDays(t, 1) ? 'Завтра' : DOW[dow(nd.key)] + ', ' + parseISO(nd.key).getDate() + ' ' + MON[parseISO(nd.key).getMonth()]) + '</h2><button type="button" data-cx="day" data-d="' + nd.key + '">Весь день ›</button></div>' + cxRowsBrk(lessonsFor(nd.key), nd.key);
     }
     if (live || (next && now >= mins(sl[0][0].start))) {
@@ -637,8 +650,9 @@
       bento = '<div class="cx-bento">' + tile1 + '<div class="cx-tile gl"><div class="cx-tl">' + gIco('play', '#767676', '#606060', 1) + 'День</div><div class="cx-tv">' + done + ' из ' + sl.length + '</div><div class="cx-bars" aria-hidden="true">' + bars + '</div></div></div>';
       if (rest.length) list = '<div class="cx-sh"><h2>Дальше сегодня</h2><button type="button" data-cx="day" data-d="' + t + '">Весь день ›</button></div>' + cxRowsBrk(rest, t);
     }
-    if (desk()) return '<div class="cx-dash"><div class="cx-main">' + hero + bento + (list || '') + '</div><aside class="cx-aside" aria-label="Неделя и важное">' + cxGlance(t) + cxTasks(t) + '</aside></div>' + cxFoot();
-    return hero + list + bento + cxTasks(t) + cxFoot();
+    var slot = live || next;
+    return { phase: phase, key: JSON.stringify([t, phase, slot && slot[0].start, slot && namesOf(slot)]), hero: hero,
+      tail: desktop ? bento + list : list + bento + cxTasks(t), aside: desktop ? cxGlance(t) + cxTasks(t) : '', foot: cxFoot() };
   }
   /* компьютер: краткий обзор недели справа от главной карточки */
   function cxGlance(t) {
@@ -649,7 +663,7 @@
       h += '<button type="button" class="cx-wg gl' + (k === t ? ' t' : '') + (sl.length ? '' : ' off') + '" data-cx="day" data-d="' + k + '"><span class="cx-wgd"><small>' + DOWS[i] + '</small><b>' + parseISO(k).getDate() + '</b></span>' +
         '<span class="cx-wgl"><b>' + (sl.length ? esc(countLabel(sl)) : (lessonsFor(k).length ? 'Пары отменены' : 'Пар нет')) + '</b>' + (sl.length ? '<small>' + esc(sl[0][0].start) + ' – ' + hm(ends) + '</small>' : '') + '</span>' + ic('chev') + '</button>';
     }
-    return '<div class="cx-sh"><h2>' + (dow(t) === 6 ? 'Следующая неделя' : 'Эта неделя') + (wn >= 1 && wn <= LAST_WEEK ? ' <small>· ' + wn + '-я</small>' : '') + '</h2><button type="button" data-cx="week" data-d="' + mon + '">Сетка недели ›</button></div><div class="cx-rows cx-glance">' + h + '</div>';
+    return '<div class="cx-sh"><h2>' + (dow(t) === 6 ? 'Следующая неделя' : 'Эта неделя') + (wn >= 1 && wn <= LAST_WEEK ? ' <small>· ' + wn + '-я</small>' : '') + '</h2><button type="button" data-cx="week" data-d="' + (dow(t) === 6 ? mon : t) + '">Сетка недели ›</button></div><div class="cx-rows cx-glance">' + h + '</div>';
   }
   /* мастер расписания: календарь на ближайшем учебном дне + форма изменения пары из старого приложения */
   function openWizard() {
@@ -664,6 +678,7 @@
 
   function cxCard(s, key, idx, isT, now) {
     var e = s[0], live = s.some(isLive), names = namesOf(s), id = key + ':' + idx;
+    var expanded = state.open === id, detailsId = 'cx-more-' + id;
     var isNow = isT && live && mins(e.start) <= now && now < mins(e.end), past = isT && mins(e.end) <= now;
     var flag = (s.find(function (x) { return x.changeFlag; }) || {}).changeFlag || '';
     var teachers = []; s.forEach(function (x) { if (x.teacher && teachers.indexOf(x.teacher) < 0) teachers.push(x.teacher); });
@@ -672,28 +687,32 @@
     s.forEach(function (x) { var p = placeOf(x); if (p.chip && !seenP[p.chip]) { seenP[p.chip] = 1; chips += p.url ? '<a class="cx-chip" href="' + esc(p.url) + '" target="_blank" rel="noopener" title="Открыть на карте">' + ic('pin') + esc(p.chip) + '</a>' : '<span class="cx-chip">' + esc(p.chip) + '</span>'; } });
     if (FLAG[flag]) chips = '<span class="cx-chip r">' + FLAG[flag] + '</span>' + chips;
     var subjects = []; s.forEach(function (x) { var tt = subjTitle(x.subject); if (subjects.indexOf(tt) < 0) subjects.push(tt); });
-    var nts = notesFor(key, subjects);
+    var nts = notesFor(key, subjects), progress = progOf(s, key);
     nts.forEach(function (n) { chips += '<span class="cx-chip w"><span class="cx-chl">' + (n.type === 'module' ? 'Модуль' : 'ДЗ') + (n.title ? ':</span> <span translate="no">' : '</span>') + (n.title ? esc(n.title.length > 36 ? n.title.slice(0, 35) + '…' : n.title) + '</span>' : '') + '</span>'; });
     var h = '<article class="cx-card ' + (isNow ? 'live' : 'gl') + (past ? ' past' : '') + (!live ? ' cancel' : '') + '" style="' + kv(kindOf(e)) + '" data-cx="open" data-id="' + id + '">' +
       (isNow ? '<i class="kg-sheen"></i><span class="cx-left">ещё ' + dur(mins(e.end) - now) + '</span>' : '') + (past && live ? '<span class="cx-chk" aria-label="Прошла"><svg class="kg-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span>' : '') +
-      '<h3><button type="button" class="cx-open" data-cx="open" data-id="' + id + '" aria-expanded="' + (state.open === id) + '">' + esc(names.join(' / ')) + '</button></h3><div class="m">' + esc([kindName(e) + cyclePeriod(e), sub].filter(Boolean).join(' · ')) + '</div>' + (teachers.length ? '<div class="m">' + esc(teachers.slice(0, 2).join(', ')) + '</div>' : '') +
-      '<div class="ch">' + (function () { var pg = progOf(s, key); return pg ? '<span class="cx-chip cx-prog" title="' + pg.split('/')[0] + '-я пара по предмету из ' + pg.split('/')[1] + ' (' + kindName(e).toLowerCase() + ')">' + pg + '</span>' : ''; })() + chips + '</div>';
+      '<h3><button type="button" class="cx-open" data-cx="open" data-id="' + id + '" aria-expanded="' + expanded + '" aria-controls="' + detailsId + '">' + esc(names.join(' / ')) + '</button></h3><div class="m">' + esc([kindName(e) + cyclePeriod(e), sub].filter(Boolean).join(' · ')) + '</div>' + (teachers.length ? '<div class="m">' + esc(teachers.slice(0, 2).join(', ')) + '</div>' : '') +
+      '<div class="ch">' + (progress ? '<span class="cx-chip cx-prog" title="' + progress.split('/')[0] + '-я пара по предмету из ' + progress.split('/')[1] + ' (' + kindName(e).toLowerCase() + ')">' + progress + '</span>' : '') + chips + '</div>';
     if (isNow) h += '<div class="cx-pb"><i style="width:' + Math.max(0, Math.min(100, Math.round((now - mins(e.start)) / Math.max(1, mins(e.end) - mins(e.start)) * 100))) + '%"></i></div>';
-    if (state.open === id) {
-      h += '<div class="cx-more">';
-      s.forEach(function (x) {
-        var p = placeOf(x);
-        /* x.topic — тема занятия с описанием (интегрированная программа 1103/1203/1303) */
-        h += (x.topic ? '<div class="cx-topic">' + esc(x.topic) + '</div>' : '') + '<div>' + (x.subgroup && s.length > 1 ? '<b>' + esc(x.subgroup) + '-я подгруппа · ' + esc(fullName(x)) + '</b><br>' : '') + (p.text ? esc(p.text) + (p.addr ? '<br><small>' + esc(p.addr) + '</small>' : '') : '') + (x.teacher && s.length > 1 ? '<br><small>' + esc(x.teacher) + '</small>' : '') + (p.url ? '<br><a href="' + esc(p.url) + '" target="_blank" rel="noopener">Открыть на карте</a>' : '') + (x.amendment && x.amendment.comment ? '<br><small>' + '<span translate="no">' + esc(x.amendment.comment) + '</span>' + '</small>' : '') + '</div>';
-      });
-      nts.forEach(function (n) { h += '<div><b>' + (n.type === 'module' ? 'Модуль: ' : 'ДЗ: ') + '<span translate="no">' + esc(n.title) + '</span></b>' + (n.details ? '<br><small translate="no">' + esc(n.details) + '</small>' : '') + (n._status === 'pending' ? '<br><small>ждёт подтверждения старосты</small>' : '') + '</div>'; });
-      h += '<div class="r"><button type="button" class="cx-btn g" data-cx="add" data-t="homework" data-subj="' + esc(subjects[0]) + '">' + ic('plus') + 'ДЗ</button><button type="button" class="cx-btn g" data-cx="add" data-t="module" data-subj="' + esc(subjects[0]) + '">' + ic('plus') + 'Модуль</button></div>' +
-        (live && progOf(s, key) ? '<button type="button" class="cx-btn g cx-shp" data-cx="sprog" data-d="' + key + '" data-i="' + idx + '">' + ic('share') + 'Поделиться прогрессом</button>' : '') + '</div>';
-    }
-    return h + '</article>';
+    h += '<div class="cx-more-reveal" id="' + detailsId + '"' + (expanded ? '' : ' inert') + '><div class="cx-more-clip"><div class="cx-more">';
+    s.forEach(function (x) {
+      var p = placeOf(x);
+      /* x.topic — тема занятия с описанием (интегрированная программа 1103/1203/1303) */
+      h += (x.topic ? '<div class="cx-topic">' + esc(x.topic) + '</div>' : '') + '<div>' + (x.subgroup && s.length > 1 ? '<b>' + esc(x.subgroup) + '-я подгруппа · ' + esc(fullName(x)) + '</b><br>' : '') + (p.text ? esc(p.text) + (p.addr ? '<br><small>' + esc(p.addr) + '</small>' : '') : '') + (x.teacher && s.length > 1 ? '<br><small>' + esc(x.teacher) + '</small>' : '') + (p.url ? '<br><a href="' + esc(p.url) + '" target="_blank" rel="noopener">Открыть на карте</a>' : '') + (x.amendment && x.amendment.comment ? '<br><small>' + '<span translate="no">' + esc(x.amendment.comment) + '</span>' + '</small>' : '') + '</div>';
+    });
+    nts.forEach(function (n) { h += '<div><b>' + (n.type === 'module' ? 'Модуль: ' : 'ДЗ: ') + '<span translate="no">' + esc(n.title) + '</span></b>' + (n.details ? '<br><small translate="no">' + esc(n.details) + '</small>' : '') + (n._status === 'pending' ? '<br><small>ждёт подтверждения старосты</small>' : '') + '</div>'; });
+    h += '<div class="r"><button type="button" class="cx-btn g" data-cx="add" data-t="homework" data-subj="' + esc(subjects[0]) + '">' + ic('plus') + 'ДЗ</button><button type="button" class="cx-btn g" data-cx="add" data-t="module" data-subj="' + esc(subjects[0]) + '">' + ic('plus') + 'Модуль</button></div>' +
+      (live && progress ? '<button type="button" class="cx-btn g cx-shp" data-cx="sprog" data-d="' + key + '" data-i="' + idx + '">' + ic('share') + 'Поделиться прогрессом</button>' : '');
+    return h + '</div></div></div></article>';
+  }
+  function setCardExpanded(button, expanded) {
+    var details = $(button.getAttribute('aria-controls'));
+    if (!expanded && details.contains(document.activeElement)) button.focus({ preventScroll: true });
+    button.setAttribute('aria-expanded', expanded);
+    details.toggleAttribute('inert', !expanded);
   }
   function rangeLabel(a, b) { var x = parseISO(a), y = parseISO(b); return x.getMonth() === y.getMonth() ? x.getDate() + '–' + y.getDate() + ' ' + MON[y.getMonth()] : x.getDate() + ' ' + MON[x.getMonth()] + ' – ' + y.getDate() + ' ' + MON[y.getMonth()]; }
-  function cxBoard(days, t, now) {
+  function cxBoard(days, t, now, selected) {
     return '<div class="cx-board" style="--board-days:' + days.length + '">' + days.map(function (k) {
       var sl = lessonsFor(k), isT = k === t, d = parseISO(k);
       var cards = sl.length ? sl.map(function (s, i) {
@@ -702,14 +721,13 @@
         return '<button type="button" class="cx-bc gl' + (isNow ? ' live' : '') + (past ? ' past' : '') + (!live ? ' cancel' : '') + '" style="' + kv(kindOf(e)) + '" data-cx="bopen" data-d="' + k + '" data-i="' + i + '">' +
           '<span class="cx-bct"><span>' + esc(e.start) + ' – ' + esc(e.end) + '</span>' + (isNow ? '<i>сейчас</i>' : '') + '</span><b>' + esc(nm[0]) + (nm.length > 1 ? ' <span>+' + (nm.length - 1) + '</span>' : '') + '</b><small>' + esc(sub) + '</small>' + (!live ? '<span class="kg-sr">Отменено</span>' : '') + '</button>';
       }).join('') : '<div class="cx-bempty">' + (dow(k) === 6 ? 'Выходной' : 'Пар нет') + '</div>';
-      return '<section class="cx-bcol' + (isT ? ' t' : '') + '"><button type="button" class="cx-bh" data-cx="bday" data-d="' + k + '"><small>' + DOW[dow(k)] + (isT ? ' · сегодня' : '') + '</small><b>' + d.getDate() + ' ' + MON[d.getMonth()] + '</b></button>' + cards + '</section>';
+      return '<section class="cx-bcol' + (isT ? ' t' : '') + (k === selected ? ' sel' : '') + '"><button type="button" class="cx-bh" data-cx="bday" data-d="' + k + '"' + (k === selected ? ' aria-current="true"' : '') + '><small>' + DOW[dow(k)] + (isT ? ' · сегодня' : '') + '</small><b>' + d.getDate() + ' ' + MON[d.getMonth()] + '</b></button>' + cards + '</section>';
     }).join('') + '</div>';
   }
-  /* телефон: у экрана недели/дня — меню и возврат на главную (на компьютере есть боковое меню) */
   function cxTopBar() {
-    /* открыто из меню — только ☰; со второго экрана (главная, календарь) — «Назад» туда */
-    return '<div class="cx-tbar">' + (state.dayFrom
-      ? '<button type="button" class="cx-ib gl cx-hb" data-cx="dback" aria-label="Назад">' + ic('left') + '</button>'
+    var label = state.dayFrom === 'home' ? 'На главную' : 'Назад';
+    return '<div class="cx-tbar' + (state.dayFrom ? ' has-back' : '') + '">' + (state.dayFrom
+      ? '<button type="button" class="cx-ib gl cx-hb" data-cx="dback" aria-label="' + label + '">' + ic('left') + '<span>' + label + '</span></button>'
       : '<button type="button" class="cx-ib gl cx-mb" data-cx="menu" aria-label="Меню" aria-controls="cxSide">' + ic('menu') + '</button>') + '<b>Неделя</b><span></span></div>';
   }
   function cxDay(homeWeek) {
@@ -720,7 +738,7 @@
     if (!lessonsFor(days[6]).length && (dow(key) !== 6 || board)) days = days.slice(0, 6);
     var chips = days.map(function (k) {
       var n = liveOf(k).length;
-      return '<button type="button" class="cx-d' + (k === key ? ' sel' : '') + (k === t ? ' t' : '') + (n ? '' : ' off') + '" data-cx="date" data-d="' + k + '" aria-label="' + DOW[dow(k)] + ', ' + parseISO(k).getDate() + ' ' + MON[parseISO(k).getMonth()] + '"><small>' + DOWS[dow(k)] + '</small><b>' + parseISO(k).getDate() + '</b><i>' + new Array(Math.min(n, 5) + 1).join('<em></em>') + '</i></button>';
+      return '<button type="button" class="cx-d' + (k === key ? ' sel' : '') + (k === t ? ' t' : '') + (n ? '' : ' off') + '" data-cx="date" data-d="' + k + '"' + (k === key ? ' aria-current="true"' : '') + ' aria-label="' + DOW[dow(k)] + ', ' + parseISO(k).getDate() + ' ' + MON[parseISO(k).getMonth()] + '"><small>' + DOWS[dow(k)] + '</small><b>' + parseISO(k).getDate() + '</b><i>' + new Array(Math.min(n, 5) + 1).join('<em></em>') + '</i></button>';
     }).join('');
     var g = typeof group !== 'undefined' ? String(group) : 'all';
     var sgB = !hasSubgroups() ? '' : '<div class="cx-sg" role="group" aria-label="Подгруппа">' + [['all', 'Все'], ['1', '1'], ['2', '2']].map(function (o) { return '<button type="button" data-cx="sg" data-v="' + o[0] + '" aria-pressed="' + (g === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div>';
@@ -738,9 +756,9 @@
         (!thisWeek ? '<button type="button" class="cx-today" data-cx="' + (homeWeek ? 'homeweektoday' : 'day') + '" data-d="' + t + '">' + ic('left') + 'К текущей неделе</button>' : '') + '</div><div class="cx-dtr">' + sgB + vw + '</div></div>' +
         '<div class="cx-wk cx-wk-b"><button type="button" data-cx="wk" data-n="-7" aria-label="Предыдущая неделя">' + ic('left') + '<span>Пред. неделя</span></button><button type="button" data-cx="wk" data-n="7" aria-label="Следующая неделя"><span>След. неделя</span>' + ic('right') + '</button></div></section>';
       if (!wn && (w < 1 || w > LAST_WEEK)) return h0 + '<div class="cx-empty gl"><b>Нет расписания на эту неделю</b>Опубликованы недели 1–' + LAST_WEEK + ': ' + dayMonth(semBounds(key).start) + ' – ' + dayMonth(semBounds(key).end) + '</div>' + cxFoot();
-      return h0 + cxBoard(days, t, now) + cxLegend() + cxFoot();
+      return h0 + cxBoard(days, t, now, key) + cxLegend() + cxFoot();
     }
-    var h = '<section class="cx-dh gl"><div class="cx-dt"><div><h1>' + dayLabel(key) + ', ' + d.getDate() + ' ' + MON[d.getMonth()] + '</h1><p>' + esc(sub) + '</p>' + (key !== t ? '<button type="button" class="cx-today" data-cx="day" data-d="' + t + '">' + ic('left') + 'К сегодня</button>' : '') + '</div><div class="cx-dtr">' + sgB + vw + '</div></div>' +
+    var h = '<section class="cx-dh gl"><div class="cx-dt"><div><h1 tabindex="-1">' + dayLabel(key) + ', ' + d.getDate() + ' ' + MON[d.getMonth()] + '</h1><p>' + esc(sub) + '</p>' + (key !== t ? '<button type="button" class="cx-today" data-cx="day" data-d="' + t + '">' + ic('left') + 'К сегодня</button>' : '') + '</div><div class="cx-dtr">' + sgB + vw + '</div></div>' +
       '<div class="cx-wk"><button type="button" data-cx="wk" data-n="-7" aria-label="Предыдущая неделя">' + ic('left') + '</button><div class="cx-days" style="grid-template-columns:repeat(' + days.length + ',minmax(0,1fr))">' + chips + '</div><button type="button" data-cx="wk" data-n="7" aria-label="Следующая неделя">' + ic('right') + '</button></div></section>';
     if (!slots.length) {
       return h + '<div class="cx-empty gl"><b>' + (dow(key) === 6 ? 'Воскресенье' : w < 1 || w > LAST_WEEK ? 'Нет расписания на эту дату' : 'Пар нет') + '</b>' + (w >= 1 && w <= LAST_WEEK ? (desk() ? 'Выберите другой день недели' : 'Свайпните или выберите другой день') : 'Опубликованы недели 1–' + LAST_WEEK + ': ' + dayMonth(semBounds(key).start) + ' – ' + dayMonth(semBounds(key).end)) + '</div>' + cxFoot();
@@ -1001,6 +1019,40 @@
   function cxLegend(short) {
     return '<div class="cx-leg cx-leg-k' + (short ? ' cx-leg-s' : '') + '"><span><i style="' + kv('lec') + '"></i>Лекция</span><span><i style="' + kv('pr') + '"></i>Практика</span><span><i style="' + kv('cyc') + '"></i>Цикл</span>' + (short ? '' : '<span>Нажмите на занятие — откроются аудитория, преподаватель и ДЗ</span>') + '</div>';
   }
+  function renderHomeDay(content, switchingView) {
+    var desktop = desk(), view = cxHome(desktop), layout = desktop ? 'desktop' : 'mobile';
+    var hero = content.querySelector('.cx-hero');
+    if (!hero || content.dataset.dayLayout !== layout) {
+      var main = '<section class="cx-hero"></section><div class="cx-home-tail"></div>';
+      content.innerHTML = (desktop ? '<div class="cx-dash"><div class="cx-main">' + main + '</div><aside class="cx-aside" aria-label="Неделя и важное"></aside></div>' : main) + '<div class="cx-home-tail cx-home-footer"></div>';
+      content.dataset.dayLayout = layout;
+      hero = content.querySelector('.cx-hero');
+    }
+    var groupKey = String(curGroup());
+    var entering = !hero.dataset.key;
+    var changed = !entering && hero.dataset.key !== view.key && hero.dataset.group === groupKey;
+    var animate = (changed || (entering && !switchingView)) && motionOk() && hero.animate;
+    var oldHeight = animate && changed ? hero.getBoundingClientRect().height : 0;
+    if (hero.dataset.phase !== view.phase) {
+      hero.className = 'cx-hero is-' + view.phase;
+      hero.dataset.phase = view.phase;
+      hero.innerHTML = (view.phase === 'morning' ? SUN : '<i class="kg-glow"></i>') + '<i class="kg-sheen"></i><div class="cx-hero-body"></div>';
+    }
+    hero.dataset.key = view.key;
+    hero.dataset.group = groupKey;
+    var body = hero.querySelector('.cx-hero-body');
+    body.innerHTML = view.hero;
+    hero.nextElementSibling.innerHTML = view.tail;
+    if (desktop) content.querySelector('.cx-aside').innerHTML = view.aside;
+    content.querySelector('.cx-home-footer').innerHTML = view.foot;
+    if (animate) {
+      hero.getAnimations().forEach(function (animation) { animation.cancel(); });
+      var newHeight = hero.getBoundingClientRect().height;
+      var timing = { duration: 350, easing: 'cubic-bezier(.22,.65,.25,1)' };
+      if (oldHeight && Math.abs(oldHeight - newHeight) > 1) hero.animate([{ height: oldHeight + 'px' }, { height: newHeight + 'px' }], timing);
+      body.animate([{ opacity: .15, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], timing);
+    }
+  }
   var homeHeadMarkup;
   function renderHome(box, animate) {
     var content = $('cxHomeContent');
@@ -1020,7 +1072,8 @@
     toggle.querySelectorAll('button').forEach(function (button) {
       button.setAttribute('aria-pressed', String((button.dataset.v === '1') === state.homeWeek));
     });
-    content.innerHTML = state.homeWeek ? cxDay(true) : cxHome();
+    if (state.homeWeek) content.innerHTML = cxDay(true);
+    else renderHomeDay(content, animate);
     if (animate && motionOk() && content.animate) {
       content.getAnimations().forEach(function (animation) { animation.cancel(); });
       content.animate([
@@ -1046,6 +1099,28 @@
     }
     renderTabs();
   }
+  function openBoardDay(action, homeWeek, keyboard) {
+    var source = motionOk() && action.closest('.cx-bcol').querySelector('.cx-bh').getBoundingClientRect();
+    if (homeWeek) {
+      state.tab = 'day';
+      state.dayFrom = 'home';
+    }
+    selectScheduleDay(action.dataset.d);
+    state.board = false;
+    state.open = action.dataset.cx === 'bopen' ? state.date + ':' + action.dataset.i : null;
+    render();
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    var box = $('kgCx'), day = box.querySelector('.cx-d.sel');
+    if (!day) return;
+    if (keyboard) box.querySelector('.cx-dh h1').focus({ preventScroll: true });
+    if (!source || !day.animate) return;
+    var target = day.getBoundingClientRect();
+    var offset = Math.max(-40, Math.min(40, source.left + source.width / 2 - target.left - target.width / 2));
+    var timing = { duration: 340, easing: 'cubic-bezier(.22,.65,.25,1)' };
+    day.animate([{ opacity: .45, transform: 'translate(' + offset + 'px, -9px) scale(.8)' }, { opacity: 1, transform: 'none' }], timing);
+    var details = box.querySelector('.cx-list,.cx-empty');
+    if (details) details.animate([{ opacity: .15, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], timing);
+  }
   function onCxClick(ev) {
     if (ev.target.closest('a')) return;
     var a = ev.target.closest('[data-cx]'); if (!a) return;
@@ -1067,7 +1142,13 @@
     else if (k === 'calendar') navigate('calendar');
     else if (k === 'useful') navigate('useful');
     else if (k === 'wizard') openWizard();
-    else if (k === 'week') { if (state.tab !== 'day') state.dayFrom = 'home'; state.tab = 'day'; state.board = true; state.date = a.dataset.d || today(); state.open = null; render(); window.scrollTo({ top: 0 }); }
+    else if (k === 'week') {
+      var date = a.dataset.d || today(), previousDay = state.homeWeekDate;
+      if (previousDay && dateWeek(previousDay) === dateWeek(date)) date = previousDay;
+      if (state.tab !== 'day') state.dayFrom = 'home';
+      state.tab = 'day'; state.board = true; state.date = date; state.open = null;
+      render(); window.scrollTo({ top: 0 });
+    }
     else if (k === 'homeview') {
       var showWeek = a.dataset.v === '1';
       if (showWeek === state.homeWeek) return;
@@ -1076,25 +1157,24 @@
       render('homeview');
     }
     else if (k === 'board') { state.board = a.dataset.v === '1'; state.open = null; render(); }
-    else if (k === 'bday' || k === 'bopen') {
-      if (homeWeek) { state.tab = 'day'; state.dayFrom = 'home'; }
-      state.board = false;
-      state.date = a.dataset.d;
-      state.open = k === 'bopen' ? a.dataset.d + ':' + a.dataset.i : null;
-      render();
-      window.scrollTo({ top: 0 });
-    }
-    else if (k === 'day') { if (state.tab !== 'day') state.dayFrom = 'home'; state.tab = 'day'; state.date = a.dataset.d || today(); state.open = null; render(); window.scrollTo({ top: 0 }); }
-    else if (k === 'date') { var n = a.dataset.d > state.date ? 1 : -1; state.date = a.dataset.d; state.open = null; render(n); }
+    else if (k === 'bday' || k === 'bopen') openBoardDay(a, homeWeek, ev.detail === 0);
+    else if (k === 'day') { if (state.tab !== 'day') state.dayFrom = 'home'; state.tab = 'day'; state.board = false; selectScheduleDay(a.dataset.d || today()); state.open = null; render(); window.scrollTo({ top: 0 }); }
+    else if (k === 'date') { var n = a.dataset.d > state.date ? 1 : -1; selectScheduleDay(a.dataset.d); state.open = null; render(n); }
     else if (k === 'homeweektoday') { state.homeWeekDate = today(); render(); }
     else if (k === 'wk') {
       if (homeWeek) state.homeWeekDate = addDays(state.homeWeekDate || today(), +a.dataset.n);
-      else { state.date = addDays(state.date, +a.dataset.n); state.open = null; }
+      else { selectScheduleDay(addDays(state.date, +a.dataset.n)); state.open = null; }
       render(+a.dataset.n);
     }
     else if (k === 'sg') { try { setGroup(a.dataset.v); } catch (e) {} render(); }
     else if (k === 'add') { ev.stopPropagation(); openEditorFor(a.dataset.t, a.dataset.subj, state.date); }
-    else if (k === 'open') { var id = a.dataset.id; state.open = state.open === id ? null : id; render(); }
+    else if (k === 'open') {
+      var button = a.closest('.cx-card').querySelector('.cx-open');
+      var previous = $('kgCx').querySelector('.cx-open[aria-expanded="true"]');
+      if (previous) setCardExpanded(previous, false);
+      state.open = previous === button ? null : a.dataset.id;
+      if (state.open) setCardExpanded(button, true);
+    }
   }
   function mountCx() {
     var app = document.createElement('div');
@@ -1106,7 +1186,15 @@
     $('cxSide').addEventListener('click', onTab);
     var scrim = document.createElement('div'); scrim.className = 'cx-scrim'; scrim.setAttribute('aria-hidden', 'true'); scrim.addEventListener('click', closeSide); app.appendChild(scrim);
     $('kgMenuB').addEventListener('click', openSide);
-    var onDesk = function () { var was = document.documentElement.classList.contains('kg-desk'); syncDesk(); if (was !== desk()) { render(); if (state.page === 'calendar') renderCal(); } };
+    var onDesk = function () {
+      var was = document.documentElement.classList.contains('kg-desk');
+      syncDesk();
+      if (was !== desk()) {
+        if (desk()) closeSide();
+        render();
+        if (state.page === 'calendar') renderCal();
+      }
+    };
     if (DESK.addEventListener) DESK.addEventListener('change', onDesk); else if (DESK.addListener) DESK.addListener(onDesk);
     var bl = document.createElement('div'); bl.className = 'kg-blobs'; bl.setAttribute('aria-hidden', 'true'); bl.innerHTML = '<i></i><i></i><i></i><i></i>'; document.body.appendChild(bl);
     document.body.classList.add('kg-on', 'kg-mode-home');
@@ -1125,7 +1213,7 @@
     window.addEventListener('popstate', onPop);
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape') return;
-      if (document.body.classList.contains('cx-dr-open')) { closeSide(); var mb = state.page ? $('kgMenuB') : document.querySelector('#kgCx [data-cx="menu"]'); if (mb) mb.focus(); return; }
+      if (document.body.classList.contains('cx-dr-open')) { closeSide(); return; }
       if (state.page) back();
     });
   }
@@ -1365,13 +1453,14 @@
     if (viewRestoring) return;
     try {
       sessionStorage.setItem(VIEW_KEY, JSON.stringify({ p: state.page || '', r: !!state.rootMenu, t: state.tab, b: !!state.board,
-        d: state.date || '', f: state.dayFrom || '', c: state.calSel || '' }));
+        d: state.date || '', f: state.dayFrom || '', c: state.calSel || '', hw: state.homeWeekDate || '' }));
     } catch (e) {}
   }
   function restoreView() {
     var v = null; try { v = JSON.parse(sessionStorage.getItem(VIEW_KEY) || 'null'); } catch (e) {}
     if (!v) return;
     var okDate = function (d) { return /^\d{4}-\d{2}-\d{2}$/.test(d || ''); };
+    if (okDate(v.hw)) state.homeWeekDate = v.hw;
     if (v.p && REOPEN[v.p]) {
       if (okDate(v.c)) state.calSel = v.c;
       viewRestoring = true;
