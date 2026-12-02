@@ -5,6 +5,7 @@
 Казанский государственный медицинский университет|Kazan State Medical University
 Герб КГМУ|KSMU coat of arms
 Главная|Home
+На главную|Back to home
 Меню|Menu
 Разделы|Sections
 Неделя|Week
