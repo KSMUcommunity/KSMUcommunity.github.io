@@ -478,7 +478,7 @@
 
   /* ---------- компактный вид: экраны по референсу ---------- */
   var DOWS = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'];
-  var CXK = { lec: ['#A7B3CB', '#5C6B8A'], pr: ['#D98A90', '#8C2B33'], cyc: ['#DCC59A', '#9A7A3E'] };
+  var CXK = { lec: ['#767676', '#606060'], pr: ['#D98A90', '#8C2B33'], cyc: ['#DCC59A', '#9A7A3E'] };
   var CXI = { lec: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 21l4-5 4 5"/>', pr: '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/><path d="M7.5 14h9"/>', cyc: '<path d="M12 3 3 8l9 5 9-5z"/><path d="m3 13 9 5 9-5"/>' };
   var FLAG = { cancel: 'Отменено', 'moved-away': 'Перенесено', 'moved-in': 'Перенесено сюда', move: 'Новое время', change: 'Изменено' };
   function kindOf(e) { return e.lessonType === 'cycle' ? 'cyc' : e.lecture ? 'lec' : 'pr'; }
@@ -579,7 +579,7 @@
     if (nw.length && nw[0].id !== seenNews()) h += '<button type="button" class="cx-row gl" data-cx="news">' + gIco('news', '#DCC59A', '#9A7A3E') + '<div><b translate="no">' + esc(nw[0].title) + '</b><span>Новое объявление</span></div><div class="tm">' + ic('chev') + '</div></button>';
     list.forEach(function (n) {
       var d = Math.round((parseISO(n.date) - parseISO(t)) / 864e5), mod = n.type === 'module';
-      h += '<button type="button" class="cx-row gl" data-cx="' + (mod ? 'modules' : 'calendar') + '">' + (mod ? gIco('layers', '#D98A90', '#8C2B33') : gIco('flag', '#A7B3CB', '#5C6B8A')) +
+      h += '<button type="button" class="cx-row gl" data-cx="' + (mod ? 'modules' : 'calendar') + '">' + (mod ? gIco('layers', '#D98A90', '#8C2B33') : gIco('flag', '#767676', '#606060')) +
         '<div><b>' + (mod ? 'Модуль' : 'ДЗ') + ' · ' + '<span translate="no">' + esc(n.subject) + '</span></b><span translate="no">' + esc(n.title || '') + '</span></div><div class="tm">' + (d === 0 ? 'сегодня' : d === 1 ? 'завтра' : ddmm(n.date)) + (d <= 1 ? '<small>скоро</small>' : '') + '</div></button>';
     });
     /* ссылка в заголовке ведёт туда, что реально есть в блоке */
@@ -634,7 +634,7 @@
         : '<div class="cx-tile gl"><div class="cx-tl">' + gIco('flag', '#D98A90', '#8C2B33', 1) + 'Конец пар</div><div class="cx-tv">' + esc(last) + '</div><div class="cx-ts">через ' + dur(Math.max(0, mins(last) - now)) + '</div></div>';
       var done = sl.filter(function (s) { return mins(s[0].end) <= now; }).length;
       var bars = sl.map(function (s) { return mins(s[0].end) <= now ? '<i class="ok"></i>' : (now >= mins(s[0].start) ? '<i style="background:linear-gradient(90deg,#8C2B33 ' + Math.round((now - mins(s[0].start)) / Math.max(1, mins(s[0].end) - mins(s[0].start)) * 100) + '%,var(--e-sep) 0)"></i>' : '<i></i>'); }).join('');
-      bento = '<div class="cx-bento">' + tile1 + '<div class="cx-tile gl"><div class="cx-tl">' + gIco('play', '#A7B3CB', '#5C6B8A', 1) + 'День</div><div class="cx-tv">' + done + ' из ' + sl.length + '</div><div class="cx-bars" aria-hidden="true">' + bars + '</div></div></div>';
+      bento = '<div class="cx-bento">' + tile1 + '<div class="cx-tile gl"><div class="cx-tl">' + gIco('play', '#767676', '#606060', 1) + 'День</div><div class="cx-tv">' + done + ' из ' + sl.length + '</div><div class="cx-bars" aria-hidden="true">' + bars + '</div></div></div>';
       if (rest.length) list = '<div class="cx-sh"><h2>Дальше сегодня</h2><button type="button" data-cx="day" data-d="' + t + '">Весь день ›</button></div>' + cxRowsBrk(rest, t);
     }
     if (desk()) return '<div class="cx-dash"><div class="cx-main">' + hero + bento + (list || '') + '</div><aside class="cx-aside" aria-label="Неделя и важное">' + cxGlance(t) + cxTasks(t) + '</aside></div>' + cxFoot();
@@ -767,7 +767,7 @@
   function L(s) { try { return window.kgTranslateLabel ? window.kgTranslateLabel(s) : s; } catch (e) { return s; } }
   function shGroup() { return L('Группа ' + selectedStudyGroup + (typeof group !== 'undefined' && group !== 'all' ? ' · ' + group + '-я подгруппа' : '')); }
   function shareCard(spec) {
-    var W = 1080, P = 72, IW = W - P * 2, F = 'Inter, system-ui, sans-serif';
+    var W = 1080, P = 72, IW = W - P * 2, F = getComputedStyle(document.documentElement).getPropertyValue('--kg-font').trim() || 'system-ui, sans-serif';
     var cv = document.createElement('canvas'); cv.width = W;
     var x = cv.getContext('2d');
     var font = function (w, s) { x.font = w + ' ' + s + 'px ' + F; };
@@ -1164,7 +1164,7 @@
 
   /* ---------- полезные ссылки (идея из сборки NOVA) ---------- */
   var USEFUL = [
-    ['https://lk.kazangmu.ru/', 'user', 'Личный кабинет студента', 'Оценки, документы, заявления', '#A7B3CB', '#5C6B8A'],
+    ['https://lk.kazangmu.ru/', 'user', 'Личный кабинет студента', 'Оценки, документы, заявления', '#767676', '#606060'],
     ['https://kazangmu.ru/', 'home', 'Официальный сайт КГМУ', 'Новости, учебный процесс, документы', '#D98A90', '#8C2B33'],
     ['https://kazangmu.ru/obuchenie/studentam/raspisanie-zanyatij', 'table', 'Официальное расписание', 'Файлы, которые публикует университет', '#DCC59A', '#9A7A3E'],
     ['https://e.kazangmu.ru/', 'layers', 'Образовательный портал', 'e.kazangmu.ru · курсы, тесты, материалы', '#B7D3A8', '#4F7D3A'],
@@ -1574,7 +1574,7 @@
       ns.forEach(function (n) {
         if (nrm([n.subject, n.title, n.details, n.resources].join(' ')).indexOf(q) < 0) return;
         var mod = n.type === 'module';
-        res.push({ sort: (n.date >= t ? '0' : '1') + n.date, html: '<button type="button" class="cx-row gl cx-srr" data-sr="day" data-d="' + n.date + '">' + (mod ? gIco('layers', '#D98A90', '#8C2B33') : gIco('flag', '#A7B3CB', '#5C6B8A')) +
+        res.push({ sort: (n.date >= t ? '0' : '1') + n.date, html: '<button type="button" class="cx-row gl cx-srr" data-sr="day" data-d="' + n.date + '">' + (mod ? gIco('layers', '#D98A90', '#8C2B33') : gIco('flag', '#767676', '#606060')) +
           '<div><b>' + (mod ? 'Модуль' : 'ДЗ') + ' · ' + '<span translate="no">' + esc(n.subject) + '</span></b><span>' + (n.title ? '<span translate="no">' + esc(n.title) + '</span> · ' : '') + esc(dShort(n.date)) + '</span>' + (n.details ? '<span translate="no">' + esc(n.details.slice(0, 90)) + '</span>' : '') + '</div><div class="tm">' + ic('chev') + '</div></button>' });
       });
     }

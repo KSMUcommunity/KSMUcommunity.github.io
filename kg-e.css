@@ -1,28 +1,28 @@
 /* KGMU · компактный вид «дизайн E»: жидкое стекло, градиенты, нижнее меню. Включается классом html.kg-e (kg-app.js). */
-/* Inter лежит на самом сайте (fonts/, @fontsource-variable/inter 5.0.18, OFL) — без запросов к Google */
-@font-face{font-family:Inter;font-style:normal;font-display:swap;font-weight:100 900;src:url(./fonts/inter-cyrillic.woff2) format('woff2-variations');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
-@font-face{font-family:Inter;font-style:normal;font-display:swap;font-weight:100 900;src:url(./fonts/inter-latin.woff2) format('woff2-variations');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+/* Golos Text лежит на самом сайте (fonts/, @fontsource-variable/golos-text 5.3.0, OFL) — без запросов к Google */
+@font-face{font-family:'Golos Text';font-style:normal;font-display:swap;font-weight:400 900;src:url(./fonts/golos-text-cyrillic.woff2) format('woff2-variations');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'Golos Text';font-style:normal;font-display:swap;font-weight:400 900;src:url(./fonts/golos-text-latin.woff2) format('woff2-variations');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 html.kg-e{
-  --e-bg:#EEF2F8;--a-bg:#EEF2F8;--gl1:rgba(255,255,255,.78);--gl2:rgba(255,255,255,.38);
+  --e-bg:#F4F4F4;--a-bg:#F4F4F4;--gl1:rgba(255,255,255,.78);--gl2:rgba(255,255,255,.38);
   --a-card:rgba(255,255,255,.62);--a-card2:rgba(90,96,120,.08);--a-line:rgba(255,255,255,.75);--a-text:#171A24;--a-hint:#5A6078;
   --a-acc:#8C2B33;--a-acc-soft:rgba(140,43,51,.10);--a-red:#D63F6C;--a-red-soft:rgba(214,63,108,.12);--a-green:#1B8A57;
   --a-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 10px 30px rgba(70,40,50,.10);--a-r:20px;
   --e-hero:linear-gradient(140deg,#A8434B 0%,#8C2B33 48%,#5E1C24 100%);--e-hero-sh:0 18px 40px rgba(140,43,51,.36);
-  --e-sep:rgba(90,96,120,.16);--e-chip:rgba(255,255,255,.72);--e-chipb:rgba(255,255,255,.95);--e-chipink:#3F4560;
-  --e-blo:.75;--e-b1:#BFCBE2;--e-b2:#8E9DBB;--e-b3:#E6B8BC;--e-b4:#D29AA0;
+  --e-sep:rgba(96,96,96,.16);--e-chip:rgba(255,255,255,.72);--e-chipb:rgba(255,255,255,.95);--e-chipink:#3F4560;
+  --e-blo:.75;--e-b1:#D6D6D6;--e-b2:#AAAAAA;--e-b3:#E6B8BC;--e-b4:#D29AA0;
   --e-pr:#8C2B33;--e-pr-bg:rgba(140,43,51,.10);--e-lec:#4E5B78;--e-lec-bg:rgba(110,124,154,.16);--e-cyc:#7A5F2C;--e-cyc-bg:rgba(180,150,90,.18)}
 html.kg-e[data-theme="dark"]{
-  --e-bg:#0A0B12;--a-bg:#0A0B12;--gl1:rgba(255,255,255,.11);--gl2:rgba(255,255,255,.03);
+  --e-bg:#141414;--a-bg:#141414;--gl1:rgba(255,255,255,.11);--gl2:rgba(255,255,255,.03);
   --a-card:rgba(255,255,255,.08);--a-card2:rgba(255,255,255,.08);--a-line:rgba(255,255,255,.10);--a-text:#F2F3F8;--a-hint:#A3A8BE;
   --a-acc:#F0A9AE;--a-acc-soft:rgba(240,169,174,.14);--a-red:#FF7AA2;--a-red-soft:rgba(255,90,140,.14);--a-green:#5BE3A6;
   --a-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 12px 32px rgba(0,0,0,.45);
   --e-hero:linear-gradient(140deg,#A3424A 0%,#7E2730 48%,#4E171E 100%);--e-hero-sh:0 18px 50px rgba(140,43,51,.45);
   --e-sep:rgba(255,255,255,.12);--e-chip:rgba(255,255,255,.08);--e-chipb:rgba(255,255,255,.12);--e-chipink:#D4D7E4;
-  --e-blo:.42;--e-b1:#3B4763;--e-b2:#2C3650;--e-b3:#6A2730;--e-b4:#7E2F38;
+  --e-blo:.42;--e-b1:#535353;--e-b2:#424242;--e-b3:#6A2730;--e-b4:#7E2F38;
   --e-pr:#F0A9AE;--e-pr-bg:rgba(240,169,174,.14);--e-lec:#B9C4DB;--e-lec-bg:rgba(110,124,154,.2);--e-cyc:#E3CF9F;--e-cyc-bg:rgba(200,170,100,.18)}
 html.kg-e.kg-tg-colors{--a-bg:var(--tg-bg);--e-bg:var(--tg-bg)}
-html.kg-e body.kg-on,html.kg-e[data-theme="dark"] body.kg-on{background:var(--e-bg)!important;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-html.kg-e #kgApp{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums}
+html.kg-e body.kg-on,html.kg-e[data-theme="dark"] body.kg-on{background:var(--e-bg)!important;font-family:var(--kg-font)}
+html.kg-e #kgApp{font-family:var(--kg-font);font-variant-numeric:tabular-nums}
 
 /* фон: плавающие пятна */
 .kg-blobs{position:fixed;inset:0;overflow:hidden;z-index:-1;pointer-events:none}
@@ -90,7 +90,7 @@ html.kg-e #kgApp .kg-btn{background:var(--e-chip);border:1px solid var(--e-chipb
 
 /* нижнее меню */
 .kg-tabbar{position:fixed;z-index:95;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));width:min(calc(100% - 28px),448px);height:68px;border-radius:28px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;padding:0 6px}
-html.kg-e[data-theme="dark"] .kg-tabbar{background:linear-gradient(135deg,rgba(30,32,48,.8),rgba(20,21,32,.62))}
+html.kg-e[data-theme="dark"] .kg-tabbar{background:linear-gradient(135deg,rgba(38,38,38,.8),rgba(28,28,28,.62))}
 #kgApp .kg-tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10px;font-weight:600;color:var(--a-hint);min-height:56px;text-align:center}
 #kgApp .kg-tab .kg-ic{width:22px;height:22px}
 #kgApp .kg-tab.on{color:var(--a-acc);font-weight:700}
@@ -118,10 +118,10 @@ html.kg-e .cx-home{max-width:480px;padding:18px 16px calc(112px + env(safe-area-
 #kgApp .cx-search{display:flex;align-items:center;gap:10px;border-radius:16px;padding:0 14px;min-height:46px;color:var(--a-hint);font-size:14px;width:100%;text-align:left}
 #kgApp .cx-search .kg-ic{width:18px;height:18px}
 .cx-hero{position:relative;overflow:hidden;border-radius:26px;padding:18px;color:#fff;background:var(--e-hero);box-shadow:var(--e-hero-sh),inset 0 1px 0 rgba(255,255,255,.45)}
-.cx-hero.is-morning{background:linear-gradient(155deg,#C4636A 0%,#8C2B33 55%,#5C6B8A 100%);box-shadow:0 18px 40px rgba(140,43,51,.32),inset 0 1px 0 rgba(255,255,255,.45)}
-.cx-hero.is-break{background:linear-gradient(150deg,#A0703A 0%,#8C2B33 55%,#4E5B78 100%);box-shadow:0 18px 40px rgba(120,50,45,.3),inset 0 1px 0 rgba(255,255,255,.45)}
-.cx-hero.is-done{background:linear-gradient(150deg,#2E3850 0%,#4E5B78 50%,#6B2E37 100%)}
-.cx-hero.is-free{background:linear-gradient(150deg,#4E5B78 0%,#6E7C9A 50%,#8C2B33 100%);box-shadow:0 18px 40px rgba(78,91,120,.35),inset 0 1px 0 rgba(255,255,255,.45)}
+.cx-hero.is-morning{background:linear-gradient(155deg,#C4636A 0%,#8C2B33 55%,#626262 100%);box-shadow:0 18px 40px rgba(140,43,51,.32),inset 0 1px 0 rgba(255,255,255,.45)}
+.cx-hero.is-break{background:linear-gradient(150deg,#A0703A 0%,#8C2B33 55%,#545454 100%);box-shadow:0 18px 40px rgba(120,50,45,.3),inset 0 1px 0 rgba(255,255,255,.45)}
+.cx-hero.is-done{background:linear-gradient(150deg,#424242 0%,#5C5C5C 50%,#6B2E37 100%)}
+.cx-hero.is-free{background:linear-gradient(150deg,#525252 0%,#646464 50%,#8C2B33 100%);box-shadow:0 18px 40px rgba(70,70,70,.35),inset 0 1px 0 rgba(255,255,255,.45)}
 .cx-hero>*{position:relative}
 .cx-hero>.kg-glow,.cx-hero>.kg-sheen,.cx-hero>.kg-sun{position:absolute;pointer-events:none}
 .cx-pill{align-self:flex-start;display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:700;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:4px 10px}
@@ -313,7 +313,7 @@ html.kg-e body.kg-on :is(.editor input:not([type=checkbox]),.editor select,.edit
 /* поиск группы по номеру */
 #kgApp .cx-gq{display:flex;align-items:center;gap:10px;height:52px;padding:0 16px;border-radius:18px;color:var(--a-hint);margin:2px 0 4px}
 #kgApp .cx-gq .kg-ic{width:20px;height:20px;flex:none}
-#kgApp .cx-gq input{flex:1;min-width:0;height:100%;border:0;outline:0;background:transparent;color:var(--a-text);font:600 17px/1 Inter,system-ui,sans-serif;letter-spacing:.02em}
+#kgApp .cx-gq input{flex:1;min-width:0;height:100%;border:0;outline:0;background:transparent;color:var(--a-text);font:600 17px/1 var(--kg-font);letter-spacing:.02em}
 #kgApp .cx-gq input::placeholder{color:var(--a-hint);font-weight:500;letter-spacing:0}
 #kgApp .cx-gq:focus-within{box-shadow:var(--a-shadow),0 0 0 2px color-mix(in srgb,var(--a-acc) 55%,transparent)}
 #kgApp .cx-gq input::-webkit-search-cancel-button{filter:grayscale(1);opacity:.6}
@@ -775,9 +775,8 @@ html.kg-desk .cx-mods{display:grid;grid-template-columns:repeat(auto-fill,minmax
 /* мелкий смысловой текст — не меньше 12 px (было 10–11) */
 .cx-segl,.cx-first small,.cx-row .tm small,.cx-tm span,.cx-chip,.cx-brk,.cx-now span,.cx-cw,.cx-d small,.cx-wgd small{font-size:12px}
 .cx-ring span,.cx-now b,.cx-bct i,#kgApp .kg-tab{font-size:11px}
-/* белый текст на градиентах — без полупрозрачности; середина «свободного» героя темнее (белый ≥ 4.5:1) */
+/* белый текст на градиентах — без полупрозрачности */
 .cx-segl{color:#fff}.cx-first small,.cx-first span{opacity:1}
-.cx-hero.is-free{background:linear-gradient(150deg,#46526D 0%,#56637F 50%,#8C2B33 100%)}
 /* значки-счётчики: белый на тёмно-малиновом (≈5.8:1 вместо ≈3:1) */
 .cx-nb,.kg-tab .kg-bd{background:#C0255E!important}
 /* перерывы в светлой теме — текст темнее */
