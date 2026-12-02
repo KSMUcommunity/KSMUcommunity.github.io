@@ -287,7 +287,7 @@ html[data-theme="dark"] .report-dialog textarea{color:#f2f7ff;background:#1c2e45
   --shadow:0 1px 2px rgba(15,23,42,.04),0 6px 20px rgba(15,23,42,.05);
   --shadow-soft:0 1px 2px rgba(15,23,42,.04);
   --radius:16px;--kg-glass:rgba(255,255,255,.86);
-  --kg-font:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;}
+  --kg-font:'Golos Text',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;}
 html[data-theme="dark"]{--bg:#0b1018;--panel:#141b26;--panel-2:#1a2330;--ink:#e7edf6;--sub:#9aa8ba;--line:#253041;
   --accent:#E08F96;--accent-2:#E08F96;--accent-soft:#3A1F24;--accent-ink:#F0B3B8;
   --mint:#123532;--mint-ink:#8fe5d0;--danger-soft:#3a1d22;--warn-soft:#3a2e17;
