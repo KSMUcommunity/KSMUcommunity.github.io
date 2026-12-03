@@ -358,7 +358,7 @@
       case 'search': return showSearch();
       case 'tools': return showTools();
       case 'settings': return showSettings();
-      case 'group': return showGroupPage();
+      case 'group': return REOPEN.group();
       case 'bot': return openBot('g-' + botArg(selectedStudyGroup));
       case 'starreq': return openBot('star_' + botArg(selectedStudyGroup));
       case 'report': try { reportProblem(); } catch (e) {} return;
@@ -383,7 +383,7 @@
     modules: function () { showModules(); },
     search: function () { showSearch(); },
     tools: function () { navigate('tools'); },
-    group: function () { showGroupPage(); },
+    group: function () { showGroupPage(!curGroup()); },
     rating: function () { showRating(); },
     useful: function () { showUseful(); },
     about: function () { showAbout(); },
@@ -418,11 +418,14 @@
   }
   function showPage(name, title, html) {
     restoreMoved();
+    if (welcomeEvents) welcomeEvents.abort();
+    if (name !== 'group') document.body.classList.remove('kg-cx-first');
     enterPage(name, title);
     document.body.classList.remove('kg-mode-home');
     document.body.classList.add('kg-mode-page');
-    $('kgPage').innerHTML = html + cxFoot();
-    pageIn($('kgPage'), state.noPush ? 0 : 1);
+    var welcome = document.body.classList.contains('kg-cx-first');
+    $('kgPage').innerHTML = html + (welcome ? '' : cxFoot());
+    if (!welcome) pageIn($('kgPage'), state.noPush ? 0 : 1);
   }
   /* плавное появление экрана: вперёд — сдвиг справа, назад/обновление — лёгкое затухание */
   function pageIn(el, dir) {
@@ -432,6 +435,7 @@
   }
   function goHome(fromPop) {
     var had = !!state.page;
+    if (welcomeEvents) welcomeEvents.abort();
     state.page = null; state.stack = [];
     restoreMoved();
     document.body.classList.remove('kg-mode-page');
@@ -671,9 +675,11 @@
     showCal(k);
     setTimeout(function () { try { openChangeEditor(); } catch (e) {} }, 60);
   }
-  function cxFoot() {
-    var up = window.KGMU_DATA_UPDATED ? dayMonth(window.KGMU_DATA_UPDATED) : '';
-    return '<footer class="cx-foot">' + (up ? '<span class="cx-upd" title="Сверяется с сайтом КГМУ 3 раза в день">' + ic('clock') + 'Расписание обновлено ' + esc(up) + '</span>' : '') + '<span>© ' + new Date().getFullYear() + ' KSMU Community · Расписание КГМУ</span><button type="button" data-go="privacy">Политика конфиденциальности</button></footer>';
+  function cxFoot(welcome) {
+    var up = !welcome && window.KGMU_DATA_UPDATED ? dayMonth(window.KGMU_DATA_UPDATED) : '';
+    var name = welcome ? 'KSMU Community' : '© ' + new Date().getFullYear() + ' KSMU Community · Расписание КГМУ';
+    return '<footer class="cx-foot">' + (up ? '<span class="cx-upd" title="Сверяется с сайтом КГМУ 3 раза в день">' + ic('clock') + 'Расписание обновлено ' + esc(up) + '</span>' : '') +
+      '<span>' + name + '</span><button type="button" data-go="privacy">Политика конфиденциальности</button></footer>';
   }
 
   function cxCard(s, key, idx, isT, now) {
@@ -1458,7 +1464,7 @@
   }
   function restoreView() {
     var v = null; try { v = JSON.parse(sessionStorage.getItem(VIEW_KEY) || 'null'); } catch (e) {}
-    if (!v) return;
+    if (!v || (v.p === 'group' && !curGroup())) return;
     var okDate = function (d) { return /^\d{4}-\d{2}-\d{2}$/.test(d || ''); };
     if (okDate(v.hw)) state.homeWeekDate = v.hw;
     if (v.p && REOPEN[v.p]) {
@@ -1673,7 +1679,7 @@
   }
 
   /* ---------- компактный вид: выбор группы ---------- */
-  var gp = null;
+  var gp = null, welcomeEvents;
   function progs() { return typeof PROGRAM_CONFIG !== 'undefined' ? PROGRAM_CONFIG : {}; }
   function curGroup() { return typeof selectedStudyGroup !== 'undefined' && selectedStudyGroup ? selectedStudyGroup : ''; }
   function showGroupPage(first) {
@@ -1681,10 +1687,14 @@
     gp = { prog: g ? studyProgram(g) : keys[0], course: g ? studyCourse(g) : null, flow: g ? studyStream(g) : null, first: !!first };
     document.body.classList.toggle('kg-cx-first', !!first);
     showPage('group', 'Выбор группы',
-      (first ? '<div class="cx-wl">' + welcomeHero() + '<div class="cx-wl-main"><div class="cx-wl-head"><span class="cx-wl-k">Шаг 1 · ваша группа</span><h2>Выберите группу</h2><p>Выбор запомнится на этом устройстве, сменить группу можно в профиле.</p></div>' : '') +
-      '<div class="cx-lab">' + (first ? 'Знаете номер? Введите сразу' : 'Номер группы') + '</div>' +
-      '<label class="cx-gq gl">' + ic('search') + '<input id="cxGpQ" type="search" inputmode="numeric" enterkeyhint="go" autocomplete="off" maxlength="12" placeholder="Например, 1307" aria-label="Номер группы" aria-controls="cxGpSug"></label>' +
-      '<div id="cxGpSug" class="cx-gsug" role="listbox" aria-label="Подходящие группы" hidden></div><div id="cxGpBody"></div>' + (first ? '</div></div>' : ''));
+      (first ? welcomeHero() +
+        '<section class="cx-wl-main" id="cxWelcomeGroup" aria-labelledby="cxWelcomeTitle"><div class="cx-wl-head">' +
+        '<div class="cx-wl-head-mask"><h2 id="cxWelcomeTitle" tabindex="-1">Выберите группу</h2></div>' :
+        '<div class="cx-lab">Номер группы</div>') +
+      '<label class="cx-gq gl">' + ic('search') + '<input id="cxGpQ" type="search" inputmode="numeric" enterkeyhint="go" autocomplete="off" maxlength="12" placeholder="' +
+      (first ? 'Номер группы, например 1307' : 'Например, 1307') + '" aria-label="Номер группы" aria-controls="cxGpSug"></label>' +
+      (first ? '</div>' : '') +
+      '<div id="cxGpSug" class="cx-gsug" role="listbox" aria-label="Подходящие группы" hidden></div><div id="cxGpBody"></div>' + (first ? cxFoot(true) + '</section>' : ''));
     var q = $('cxGpQ');
     q.addEventListener('input', renderGroupSuggest);
     q.addEventListener('keydown', function (e) {
@@ -1694,15 +1704,113 @@
       if (m.length) pickGroup(m[0]);
     });
     renderGroupPage();
+    if (first) bindWelcome();
   }
-  /* приветственная страница при первом запуске (идея из варианта 3 — KSMU NOVA) */
   function welcomeHero() {
-    var feat = [['cal', 'Расписание', 'пары на день, неделю и месяц'], ['book', 'ДЗ и модули', 'общие для группы, подтверждает староста'],
-      ['news', 'Объявления', 'новости и изменения в расписании'], ['send', 'Telegram-бот', 'утром напомнит о парах']];
-    return '<aside class="cx-wl-hero"><i class="ksmu-full" role="img" aria-label="KSMU Community"></i><div class="cx-wl-brand"><span class="cx-gp-logo"><i class="ksmu-mark"></i></span><div><b>KSMU <span>Community</span></b><small>Студенческое сообщество КГМУ</small></div></div>' +
-      '<div class="cx-wl-copy"><span class="cx-wl-k">Начните здесь</span><h1>Ваш университет.<br><em>Ваш ритм.</em></h1><p>Расписание, домашние задания, модули и новости курса — в одном месте. Выберите группу один раз, дальше покажем только ваше.</p></div>' +
-      '<ul class="cx-wl-feat">' + feat.map(function (f) { return '<li>' + ic(f[0]) + '<div><b>' + f[1] + '</b><span>' + f[2] + '</span></div></li>'; }).join('') + '</ul>' +
-      '<small class="cx-wl-note">Студенческий проект · не официальный ресурс КГМУ</small></aside>';
+    return '<section class="cx-wl-hero" id="cxWelcomeHero" aria-labelledby="cxWelcomeBrand">' +
+      '<header class="cx-wl-bar"><i class="ksmu-mark" aria-hidden="true"></i><div class="cx-wl-tools">' +
+      '<button type="button" class="cx-wl-cta" id="cxWelcomeLang" data-own-locale><span class="cx-wl-roll" aria-hidden="true"><span>RU</span><span>ENG</span></span></button>' +
+      '<button type="button" class="cx-wl-cta" id="cxWelcomeTheme" aria-label="Переключить тему">' +
+      '<span class="cx-wl-roll" aria-hidden="true"><span>' + ic('sun') + '</span><span>' + ic('moon') + '</span></span></button></div></header>' +
+      '<h1 class="cx-wl-stage" id="cxWelcomeBrand" translate="no" aria-label="KSMU Community">' +
+      '<span class="cx-wl-word"><span>KSMU</span></span>' +
+      '<span class="cx-wl-logo" id="cxWelcomeLogo" aria-hidden="true"><span class="cx-wl-reel">' +
+      '<span><i class="ksmu-mark"></i></span><span><i class="ksmu-full"></i></span>' +
+      '<span><i class="ksmu-mark"></i></span><span><i class="ksmu-mark"></i></span></span></span>' +
+      '<span class="cx-wl-word"><span>Community</span></span></h1>' +
+      '<div class="cx-wl-bottom"><small>Независимый студенческий проект</small>' +
+      '<p>Расписание, домашние задания, модули и объявления вашей группы. Telegram-бот напомнит о занятиях.</p>' +
+      '<button type="button" class="cx-wl-cta" id="cxWelcomeStart" data-own-locale><span class="cx-wl-letters" aria-hidden="true"></span></button></div></section>';
+  }
+  function updateWelcomeLanguage() {
+    var en = document.documentElement.lang === 'en', label = en ? 'Select your group' : 'Выбрать группу';
+    var start = $('cxWelcomeStart');
+    start.setAttribute('aria-label', label);
+    start.firstElementChild.innerHTML = (label + ' ↓').split('').map(function (letter, index) {
+      return '<span style="--letter:' + index + '">' + (letter === ' ' ? '&nbsp;' : letter) + '</span>';
+    }).join('');
+    $('cxWelcomeLang').setAttribute('aria-label', en ? 'Switch to Russian' : 'Переключить на английский');
+  }
+  function bindWelcome() {
+    welcomeEvents = new AbortController();
+    var signal = welcomeEvents.signal;
+    var hero = $('cxWelcomeHero'), logo = $('cxWelcomeLogo');
+    var panel = $('cxWelcomeGroup'), heading = $('cxWelcomeTitle'), body = $('cxGpBody');
+    $('cxWelcomeStart').addEventListener('click', function () {
+      heading.focus({ preventScroll: true });
+      panel.scrollIntoView({ behavior: motionOk() ? 'smooth' : 'instant', block: 'start' });
+    });
+    $('cxWelcomeLang').addEventListener('click', function () { window.kgSwitchLanguage(); });
+    var themeButton = $('cxWelcomeTheme');
+    function syncThemeButton() { themeButton.setAttribute('aria-pressed', String(document.documentElement.dataset.theme === 'dark')); }
+    themeButton.addEventListener('click', function () {
+      window.kgSetTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+      syncThemeButton();
+    });
+    syncThemeButton();
+    var themePreference = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+    if (themePreference && themePreference.addEventListener) themePreference.addEventListener('change', syncThemeButton, { signal: signal });
+    updateWelcomeLanguage();
+    document.addEventListener('kg-language', updateWelcomeLanguage, { signal: signal });
+    function syncReel() {
+      hero.classList.toggle('is-reel-paused', document.hidden);
+    }
+    document.addEventListener('visibilitychange', syncReel, { signal: signal });
+    syncReel();
+    function measureLogo() {
+      logo.style.setProperty('--intro-x', ((hero.clientWidth - logo.offsetWidth) / 2 - logo.offsetLeft) + 'px');
+      logo.style.setProperty('--intro-y', ((hero.clientHeight - logo.offsetHeight) / 2 - logo.offsetTop) + 'px');
+      logo.style.setProperty('--intro-scale', Math.min(hero.clientWidth * .90, hero.clientHeight * .90) / logo.offsetHeight);
+    }
+    if (motionOk() && logo.offsetHeight) {
+      measureLogo();
+      hero.classList.add('is-intro');
+      if (document.fonts) document.fonts.ready.then(function () { if (!signal.aborted) measureLogo(); });
+    }
+    var pending = 0, introduction;
+    function progress(value) { return Math.min(1, Math.max(0, value)); }
+    function reveal(distance, range) {
+      var value = progress(distance / range);
+      return value * value * (3 - 2 * value);
+    }
+    function syncScroll() {
+      pending = 0;
+      if (signal.aborted) return;
+      var frame = hero.getBoundingClientRect();
+      var stage = progress(-frame.top / (frame.height * .8));
+      var rows = body.hidden ? [] : Array.from(body.children);
+      var remaining = document.documentElement.scrollHeight - innerHeight - scrollY;
+      var levels = rows.map(function (row) {
+        var visible = innerHeight - row.getBoundingClientRect().top;
+        return reveal(visible, Math.max(1, Math.min(innerHeight * .22, visible + remaining)));
+      });
+      hero.style.setProperty('--wl-scroll', stage);
+      if (frame.top < -24 && !introduction && hero.getAnimations) {
+        // A short scroll speeds up the entrance while the logo reel keeps its own timing.
+        introduction = hero.getAnimations({ subtree: true }).filter(function (animation) {
+          var name = animation.animationName;
+          return name && name.startsWith('cx-wl-') && name !== 'cx-wl-reel' && animation.playState === 'running';
+        });
+        introduction.forEach(function (animation) {
+          if (animation.updatePlaybackRate) animation.updatePlaybackRate(3);
+          else animation.playbackRate = 3;
+        });
+      }
+      if (stage >= .36 && introduction) {
+        introduction.forEach(function (animation) { animation.finish(); });
+        introduction.length = 0;
+      }
+      panel.style.setProperty('--wl-heading', reveal(innerHeight - frame.bottom, Math.min(280, innerHeight * .42)));
+      rows.forEach(function (row, index) { row.style.setProperty('--wl-progress', levels[index]); });
+    }
+    function queueScroll() { if (!pending) pending = requestAnimationFrame(syncScroll); }
+    syncScroll();
+    gp.syncWelcome = queueScroll;
+    window.addEventListener('scroll', queueScroll, { passive: true, signal: signal });
+    window.addEventListener('resize', function () {
+      if (hero.classList.contains('is-intro')) measureLogo();
+      queueScroll();
+    }, { signal: signal });
   }
   function allGroups() {
     try { if (typeof GROUP_IDS !== 'undefined') return GROUP_IDS.slice(); } catch (e) {}
@@ -1722,7 +1830,7 @@
     var box = $('cxGpSug'), body = $('cxGpBody'), q = $('cxGpQ'); if (!box || !q) return;
     var v = q.value.trim();
     box.hidden = !v; body.hidden = !!v;
-    if (!v) { box.innerHTML = ''; return; }
+    if (!v) { box.innerHTML = ''; if (gp && gp.syncWelcome) gp.syncWelcome(); return; }
     var m = groupMatches(v), cur = curGroup(), shown = m.slice(0, 12);
     box.innerHTML = shown.length ? '<div class="cx-lab">' + (m.length === 1 ? 'Найдена 1 группа' : 'Найдено: ' + plural(m.length, 'группа', 'группы', 'групп')) + (m.length > shown.length ? ', показаны первые ' + shown.length : '') + '</div>' +
       shown.map(function (id) {
@@ -1737,23 +1845,32 @@
     if (!courses[gp.course]) gp.course = ck[0];
     var flows = Object.keys(courses[gp.course] || {}); if (flows.indexOf(gp.flow) < 0) gp.flow = flows[0];
     var ids = (courses[gp.course] || {})[gp.flow] || [], cur = curGroup();
-    function pick(kind, v, label, on, small) { return '<button type="button" class="cx-pick' + (on ? ' on' : '') + '" data-gp="' + kind + '" data-v="' + esc(v) + '" aria-pressed="' + on + '">' + label + (small ? '<small>' + small + '</small>' : '') + '</button>'; }
-    function step(n, t) { return '<div class="cx-lab cx-step"><i>' + n + '</i>' + t + '</div>'; }
+    function pick(kind, v, label, on, small) { return '<button type="button" class="cx-pick' + (on ? ' on' : '') + '" data-gp="' + kind + '" data-v="' + esc(v) + '" aria-pressed="' + on + '"><span>' + label + '</span>' + (small ? '<small>' + small + '</small>' : '') + '</button>'; }
+    function step(n, t, className, options) {
+      var labelId = 'cxWelcomeStep' + n;
+      var choices = '<div class="' + className + '">' + options + '</div>';
+      if (!gp.first) return '<div class="cx-lab cx-step"><i aria-hidden="true">' + n + '</i><span>' + t + '</span></div>' + choices;
+      return '<div class="cx-wl-row" role="group" aria-labelledby="' + labelId + '">' +
+        '<div class="cx-lab cx-step" id="' + labelId + '"><i aria-hidden="true">0' + n + '</i><span class="cx-wl-step-mask"><span>' + t + '</span></span></div>' +
+        '<div class="cx-wl-options">' + choices + '</div></div>';
+    }
     var many = flows.length > 1;
-    var h = step(1, 'Направление') + '<div class="cx-picks">' + Object.keys(P).map(function (k) { return pick('prog', k, esc(P[k].label), k === gp.prog); }).join('') + '</div>';
-    h += step(2, 'Курс') + '<div class="cx-picks cx-picks-c">' + ck.map(function (c) {
+    var h = step(1, 'Направление', 'cx-picks', Object.keys(P).map(function (k) { return pick('prog', k, esc(P[k].label), k === gp.prog); }).join(''));
+    h += step(2, 'Курс', 'cx-picks cx-picks-c', ck.map(function (c) {
       var n = 0; Object.keys(courses[c]).forEach(function (f) { n += (courses[c][f] || []).length; });
       return pick('course', c, c + ' курс', c === gp.course, plural(n, 'группа', 'группы', 'групп'));
-    }).join('') + '</div>';
-    if (many) h += step(3, 'Поток') + '<div class="cx-picks">' + flows.map(function (f) {
+    }).join(''));
+    if (many) h += step(3, 'Поток', 'cx-picks', flows.map(function (f) {
       var a = courses[gp.course][f] || [], custom = gp.prog === 'stomatologiya' && gp.course === '3';
       return pick('flow', f, custom && a.length ? 'Группы ' + esc(a[0]) + '–' + esc(a[a.length - 1]) : f + '-й поток', f === gp.flow);
-    }).join('') + '</div>';
-    h += step(many ? 4 : 3, 'Группа') + '<div class="cx-ggrid">' + (ids.length ? ids.map(function (id) {
+    }).join(''));
+    h += step(many ? 4 : 3, 'Группа', 'cx-ggrid', ids.length ? ids.map(function (id) {
       var dev = false; try { dev = isDevGroup(id); } catch (e) {}
-      return '<button type="button" class="cx-gt gl' + (id === cur ? ' on' : '') + '" data-gp="pick" data-v="' + esc(id) + '"' + (id === cur ? ' aria-current="true"' : '') + '><b>' + esc(id) + '</b><small>' + (id === cur ? 'текущая' : dev ? 'в разработке' : 'открыть') + '</small></button>';
-    }).join('') : '<div class="cx-empty gl">Групп нет</div>') + '</div>';
+      var caption = id === cur ? 'текущая' : dev ? 'в разработке' : gp.first ? '' : 'открыть';
+      return '<button type="button" class="cx-gt gl' + (id === cur ? ' on' : '') + '" data-gp="pick" data-v="' + esc(id) + '"' + (id === cur ? ' aria-current="true"' : '') + '><b>' + esc(id) + '</b>' + (caption ? '<small>' + caption + '</small>' : '') + '</button>';
+    }).join('') : '<div class="cx-empty gl">Групп нет</div>');
     if ($('cxGpBody')) $('cxGpBody').innerHTML = h;
+    if (gp.syncWelcome) gp.syncWelcome();
   }
   function pickGroup(id) {
     haptic('ok');
@@ -1848,10 +1965,18 @@
       if (!gp) return;
       var k = a.dataset.gp, v = a.dataset.v;
       if (k === 'pick') return pickGroup(v);
+      var offset = gp.first ? a.parentElement.scrollLeft : 0;
       if (k === 'prog') { gp.prog = v; gp.course = null; gp.flow = null; }
       else if (k === 'course') { gp.course = v; gp.flow = null; }
       else if (k === 'flow') gp.flow = v;
       renderGroupPage();
+      if (gp.first) {
+        var active = $('cxGpBody').querySelector('[data-gp="' + k + '"].on');
+        if (active) {
+          active.parentElement.scrollLeft = offset;
+          if (ev.detail === 0) active.focus({ preventScroll: true });
+        }
+      }
       return;
     }
     var c = a.dataset.cal;

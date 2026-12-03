@@ -262,6 +262,10 @@ e.kazangmu.ru · курсы, тесты, материалы|e.kazangmu.ru · cou
 Поиск по всему семестру|Search the whole semester
 Название предмета, фамилия преподавателя, корпус или аудитория, тема ДЗ или модуля. Например: «пато», «УЛК», «воспаление».|Search by subject, lecturer's surname, building, room, or homework or module topic. For example, search by part of the subject name or by room number.
 Выберите группу|Select your group
+Независимый студенческий проект|Independent student project
+Расписание, домашние задания, модули и объявления вашей группы. Telegram-бот напомнит о занятиях.|Your group's timetable, homework, modules and announcements. Get class reminders from the Telegram bot.
+Номер группы, например 1307|Group number, e.g. 1307
+Переключить тему|Toggle color theme
 Шаг 1 · ваша группа|Step 1 · Your group
 Знаете номер? Введите сразу|Know your group number? Enter it here
 Номер группы|Group number
