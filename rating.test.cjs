@@ -52,3 +52,35 @@ test('attendance rejects invalid totals, counts and division by zero', () => {
     a.equal(r.attendance(total,attended),null);
   }
 });
+test('make-ups are distinct from attendance, with estimated half credit', () => {
+  a.equal(r.attendance(20,16,2),8.5);
+  a.equal(r.attendance(40,32,4),8.5);
+  a.equal(r.attendance(40,32,6),8.75);
+  a.equal(r.attendance(20,0,20),5);
+  a.equal(r.attendance(20,16,4),9);
+  for(const made of [-1,0.5,5,NaN,null,Infinity,'2']) a.equal(r.attendance(20,16,made),null);
+  a.equal(r.attendance(10,10,1),null);
+});
+test('all valid attendance combinations up to 60 and equivalent hours', () => {
+  for(let total=1; total<=60; total++) for(let visited=0; visited<=total; visited++){
+    for(let made=0; made<=total-visited; made++){
+      const points=r.attendance(total,visited,made);
+      a.ok(Math.abs(points-(10*visited+5*made)/total)<1e-10);
+      a.equal(points,r.attendance(total*3,visited*3,made*3));
+      a.ok(points>=0 && points<=10);
+    }
+    a.equal(r.attendance(total,visited,total-visited+1),null);
+  }
+});
+test('minimum whole exam score matches independent search without intermediate rounding', () => {
+  for(const [total,attended,made] of [[20,16,2],[3,2,1],[40,32,6],[1,1,0],[7,0,0]]){
+    for(const modules of [0,71,85.5,90,100]) for(const grade of [0,7,8.5,10]){
+      const base=r.semester(modules,grade,r.attendance(total,attended,made));
+      for(const target of [0,69.9,70,80,85,90,93.5,100]){
+        let exam=0;
+        while(exam<=100 && (35*modules+100*grade+45*exam-10*Math.round(10*target))*total+1000*attended+500*made < 0)exam++;
+        a.equal(r.requiredExam(base,target),exam>100?Infinity:exam);
+      }
+    }
+  }
+});

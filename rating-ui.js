@@ -2,7 +2,7 @@
   const r = window.KsmuRating;
   const source = 'https://kazangmu.ru/sveden/files/air/O_tekuschem_kontrole_uspevaemosti_i_promeghutochnoi_attestacii_obuchayuschixsya.pdf';
   const state = { modulesMode:'mean', classesMode:'mean', attendanceMode:'visits',
-    modules:'', classes:'', modulesList:[''], classesList:[''], total:'', attended:'', points:'', target:'90', forecast:'85' };
+    modules:'', classes:'', modulesList:[''], classesList:[''], total:'', attended:'', made:'', hours:'', present:'', worked:'', points:'', target:'90', forecast:'85' };
   const english = () => document.documentElement.lang === 'en';
   const l = (ru,en) => english() ? en : ru;
   const fmt = (n, rating = false) => new Intl.NumberFormat(english() ? 'en-GB' : 'ru-RU', rating
@@ -37,22 +37,28 @@
       (key === 'modules' ? '<p class="kr-hint">' + l('Простое среднее — прогноз. Кафедра может учитывать итоговый тест или применять другие веса.',
         'The arithmetic mean is an estimate. Your department may include a final test or use different weights.') + '</p>' : '') + '</div></section>';
   }
+  let expanded = true;
   function shell() {
-    return '<div class="kr" id="kgRating" data-own-locale><p class="kr-intro">' +
-      l('Узнайте, сколько баллов нужно набрать на экзамене.','Find out what score you need on the exam.') + '</p>' +
+    return '<div class="kr" id="kgRating" data-own-locale><button type="button" class="kr-help" aria-haspopup="dialog"><svg width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>' + l('Как считать?', 'How it works') + '</button>' +
+      '<section class="gl kr-grades"><button type="button" class="kr-toggle" aria-controls="kr-fields" aria-expanded="' + expanded + '"><span>'+l('1–2. Оценки','1–2. Grades')+'</span><span id="kr-avgs"></span></button><div id="kr-fields"' + (expanded?'':' inert') + '><div>' +
       gradeBlock('modules',1,l('Оценки за модули','Module scores'),100,l('По модулям','By module'),l('Добавить модуль','Add module'),'85') +
       gradeBlock('classes',2,l('Оценки за занятия','Class grades'),10,l('Все оценки','All grades'),l('Добавить оценку','Add grade'),l('7,5','7.5')) +
-      '<section class="kr-block gl" aria-labelledby="kr-attendance"><div class="kr-heading"><h2 id="kr-attendance">3. ' +
+      '</div></div></section><section id="kr-attendance-card" class="kr-block gl" aria-labelledby="kr-attendance"><div class="kr-heading"><h2 id="kr-attendance">3. ' +
       l('Посещаемость','Attendance') + '</h2><span>' + l('до 10 баллов','up to 10 points') + '</span></div>' +
-      group('attendanceMode',l('Посещаемость','Attendance'),[['visits',l('По посещениям','By attendance')],['points',l('Готовые баллы','Awarded points')]]) +
-      '<div data-panel="attendance:visits"><div class="kr-pair">' +
-      field('total',l('Всего занятий','Total classes'),'20','numeric') + field('attended',l('Посещено','Attended'),'18','numeric') +
-      '</div><div class="kr-inline"><span>' + l('Посещаемость','Attendance') + ' <strong id="krPercent">—</strong></span>' +
-      '<strong id="krPoints">— / 10</strong></div><p class="kr-hint">' + l('Предварительный расчёт. Фактические баллы могут отличаться.',
-        'This is an estimate. Your awarded points may differ.') + '</p></div><div data-panel="attendance:points">' +
-      field('points',l('Начисленные баллы, от 0 до 10','Awarded points, 0 to 10'),'10','decimal',false) + '</div></section>' +
+
+      group('attendanceMode',l('Посещаемость','Attendance'),[['visits',l('По занятиям','Classes')],['hours',l('По часам','Hours')],['points',l('Готовые баллы','Awarded points')]]) +
+      '<div data-panel="attendance:visits"><p class="kr-tip">'+l('Для занятий одинаковой длительности.','Use for classes of equal length.')+'</p><div class="kr-triplet">'+
+      field('total',l('Всего','Total'),'20','numeric') + field('attended',l('Посещено','Attended'),'16','numeric') + field('made',l('Отработано','Made up'),'0','numeric')+'</div></div>'+
+      '<div data-panel="attendance:hours"><p class="kr-tip">'+l('Один академический час длится 45 минут. Если отработали все 4 часа занятия, укажите 4.','Use 45-minute academic hours. For a missed four-hour class made up in full, enter 4.')+'</p><div class="kr-triplet">'+
+      field('hours',l('Всего, ч','Total, h'),'40','numeric') + field('present',l('Посещено, ч','Attended, h'),'32','numeric') + field('worked',l('Отработано, ч','Made up, h'),'0','numeric')+'</div></div>'+
+      '<div data-panel="attendance:points"><p class="kr-tip">'+l('Введите баллы из 1С. Отработки повторно не учитываются.','Enter the points from 1C. No extra credit is applied.')+'</p>'+
+      field('points',l('Баллы за посещаемость, от 0 до 10','Attendance points, 0 to 10'),'8,5')+'</div>'+
+      '<div id="kr-issue" role="alert" hidden></div><div class="kr-summary" aria-live="polite"><div class="kr-line"><strong id="kr-percent"></strong><strong id="kr-score"></strong></div>'+
+      '<div class="kr-bar" aria-hidden="true"><i></i><b></b></div><div id="kr-effect"></div></div>'+
+      '<div id="kr-notice"><p class="kr-tip">'+l('Отработанные пропуски укажите отдельно от посещённых занятий.','Exclude make-up classes from the attended count.')+'</p>'+
+      '<p class="kr-assume">'+l('В прогнозе отработка учитывается наполовину. В положении КГМУ коэффициент 0,5 не указан.','This estimate counts each make-up at half credit. The reviewed regulations do not specify this factor.')+'</p></div></section>'+
       '<section class="kr-block gl" aria-labelledby="kr-target"><div class="kr-heading"><h2 id="kr-target">4. ' +
-      l('Какой итоговый рейтинг хотите получить?','What final rating are you aiming for?') + '</h2></div><div class="kr-target">' +
+      l('Желаемый рейтинг','Target rating') + '</h2></div><div class="kr-target">' +
       [70,80,90].map(n => '<button type="button" data-target="' + n + '">' + n + '+</button>').join('') +
       field('target',l('Желаемый рейтинг, от 0 до 100','Target rating, 0 to 100'),'90','decimal',false) + '</div></section>' +
       '<section class="kr-result gl" aria-live="polite" aria-atomic="true" id="krResult"></section>' +
@@ -88,6 +94,9 @@
     root.querySelectorAll('[data-mode]').forEach(button => {
       button.setAttribute('aria-pressed', String(state[button.dataset.mode] === button.dataset.choice));
     });
+    root.querySelectorAll('.kr-switch').forEach(group => {
+      group.style.setProperty('--choice', Array.from(group.children).findIndex(b => b.getAttribute('aria-pressed') === 'true'));
+    });
     const target = r.parse(state.target);
     root.querySelectorAll('[data-target]').forEach(button => button.setAttribute('aria-pressed',String(+button.dataset.target === target)));
     root.querySelectorAll('[aria-invalid]').forEach(input => input.removeAttribute('aria-invalid'));
@@ -112,21 +121,36 @@
     }
     const modules = grade('modules',100,l('Оценки за модули должны быть от 0 до 100.','Module scores must be between 0 and 100.'));
     const classes = grade('classes',10,l('Оценки за занятия должны быть от 0 до 10.','Class grades must be between 0 and 10.'));
-    const total = r.parse(state.total), attended = r.parse(state.attended);
-    const estimate = r.attendance(total,attended);
-    q('#krPercent').textContent = estimate === null ? '—' : fmt(estimate * 10) + '%';
-    q('#krPoints').textContent = (estimate === null ? '—' : fmt(estimate,true)) + ' / 10';
-    let points = estimate;
-    if (state.attendanceMode === 'visits') {
-      check(q('[data-score="total"]'),total,Number.isSafeInteger(total) && total > 0,
-        l('Укажите целое число занятий больше нуля.','Enter a whole number of classes greater than zero.'));
-      check(q('[data-score="attended"]'),attended,Number.isSafeInteger(attended) && attended >= 0 &&
-        (!(total > 0) || attended <= total),l('Число посещений должно быть целым и не больше общего числа занятий.',
-          'Attendance must be a whole number and cannot exceed the total classes.'));
-    } else {
-      points = r.parse(state.points);
-      points = check(q('[data-score="points"]'),points,r.valid(points,10),
-        l('Баллы посещаемости должны быть от 0 до 10.','Attendance points must be between 0 and 10.'));
+
+    q('#kr-avgs').textContent=l('Модули ','Modules ')+ (modules===null?'—':fmt(modules))+l(' · Занятия ',' · Classes ')+(classes===null?'—':fmt(classes));
+    const direct=state.attendanceMode==='points', hoursMode=state.attendanceMode==='hours';
+    const keys=hoursMode?['hours','present','worked']:['total','attended','made'];
+    const [total,attended,made]=keys.map((key,i)=>r.parse(state[key])??(i===2?0:null));
+    let points=null, warning='';
+    const fail=(k,msg)=>{warning=msg; q('[data-score="'+k+'"]').setAttribute('aria-invalid','true')};
+    if(direct){
+      points=r.parse(state.points);
+      if(points!==null&&!r.valid(points,10)){points=null; fail('points',l('Введите от 0 до 10 баллов.','Enter 0 to 10 points.'))}
+    }else if(total!==null&&(!Number.isSafeInteger(total)||total<=0))fail(keys[0],l('Введите целое число больше нуля.','Enter a positive whole number.'));
+    else if(attended!==null&&(!Number.isSafeInteger(attended)||attended<0||(total!==null&&attended>total)))fail(keys[1],l('Введите целое число от 0 до общего количества.','Enter a whole number between 0 and the total.'));
+    else if(!Number.isSafeInteger(made)||made<0)fail(keys[2],l('Введите целое число от 0.','Enter a non-negative whole number.'));
+    else if(total!==null&&attended!==null){
+      if(made>total-attended)fail(keys[2],l('Отработано больше, чем пропущено. Максимум — ','Make-ups exceed absences. Maximum is ')+(total-attended)+'.');
+      else points=r.attendance(total,attended,made);
+    }
+    error ||= warning;
+    q('#kr-issue').hidden=!warning; q('#kr-issue').textContent=warning;
+    q('.kr-summary').hidden=points===null;
+    q('#kr-notice').hidden=direct;
+    q('#kr-notice .kr-tip').textContent=hoursMode?l('Не включайте отработки в число посещённых часов.','Exclude made-up hours from attended hours.'):l('Не включайте отработки в число посещённых занятий.','Exclude make-up classes from the attended count.');
+    if(points!==null){
+      const nice=n=>new Intl.NumberFormat(english()?'en':'ru',{maximumFractionDigits:2}).format(n);
+      const bonus=direct?0:r.attendance(total,0,made);
+      q('#kr-percent').textContent=direct?l('Баллы из 1С','Points from 1C'):l('С учётом отработок  ','Adjusted attendance  ')+nice(points*10)+'%';
+      q('#kr-score').textContent=nice(points)+' / 10';
+      q('.kr-bar i').style.width=(points-bonus)*10+'%';q('.kr-bar b').style.width=bonus*10+'%';
+      q('#kr-effect').hidden=direct;
+      q('#kr-effect').textContent=l('За посещения ','Attended ')+nice(points-bonus)+l('  ·  За отработки +','  ·  Make-ups +')+nice(bonus);
     }
     check(q('[data-score="target"]'),target,r.valid(target,100),
       l('Желаемый рейтинг должен быть от 0 до 100.','The target rating must be between 0 and 100.'));
@@ -167,6 +191,15 @@
     if (!old) return;
     old.outerHTML = shell();
     const root = document.getElementById('kgRating');
+    const toggle = root.querySelector('.kr-toggle');
+    toggle.onclick = () => {
+      expanded = !expanded;
+      toggle.setAttribute('aria-expanded', String(expanded));
+      root.querySelector('#kr-fields').toggleAttribute('inert', !expanded);
+    };
+    const help = root.querySelector('.kr-help');
+    if (window.KsmuRatingGuide) window.KsmuRatingGuide.mount(help);
+    else help.hidden = true;
     root.addEventListener('input', e => {
       const input = e.target;
       if (input.dataset.score) state[input.dataset.score] = input.value;
@@ -179,7 +212,23 @@
       if (!button) return;
       const {mode,choice,target,add,remove,row,krshare} = button.dataset;
       if (krshare) { shareResult(); return; }
-      if (mode) state[mode] = choice;
+      if (!mode && !target && !add && !remove) return;
+      if (mode) {
+        if (state[mode] === choice) return;
+        const oldPanel = root.querySelector('[data-panel="' + mode.slice(0,-4) + ':' + state[mode] + '"]');
+        const newPanel = root.querySelector('[data-panel="' + mode.slice(0,-4) + ':' + choice + '"]');
+        const height = oldPanel.offsetHeight;
+        state[mode] = choice;
+        calculate(root);
+        if (newPanel.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          const direction = oldPanel.compareDocumentPosition(newPanel) & Node.DOCUMENT_POSITION_FOLLOWING ? 1 : -1;
+          newPanel.animate([
+            { opacity: .25, transform: 'translateX('+ direction*10 +'px)', height: height+'px', overflow:'hidden' },
+            { opacity: 1, transform:'none', height: newPanel.scrollHeight+'px', overflow:'hidden' }
+          ], { duration: 260, easing:'cubic-bezier(.22,.86,.26,1)' });
+        }
+        return;
+      }
       else if (target) {
         state.target = target;
         root.querySelector('[data-score="target"]').value = target;
@@ -194,9 +243,14 @@
           root.querySelector('[data-add="' + key + '"]')).focus();
       }
       calculate(root);
+      if (add) {
+        const row = root.querySelector('[data-entries="'+add+'"] .kr-entry:last-child');
+        if (row.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+          row.animate([{opacity:0,transform:'translateY(-8px)'},{opacity:1,transform:'none'}],{duration:220,easing:'ease-out'});
+      }
     });
     calculate(root);
   }
   window.KsmuRatingPage = { shell, mount };
-  document.addEventListener('kg-language',mount);
+  document.addEventListener('kg-language', () => { if (document.body.classList.contains('kg-mode-page')) mount(); });
 })();

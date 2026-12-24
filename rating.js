@@ -2,7 +2,8 @@
   const config = Object.freeze({
     modulesWeight: .35,
     examWeight: .45,
-    // Preview assumption. Confirm the exam threshold and display rounding with KSMU.
+    // Estimate only. The university regulations specify the attendance weight, not make-up credit.
+    makeupWeight: .5,
     examPass: 70,
     displayDecimals: 1
   });
@@ -16,9 +17,11 @@
   function average(scores, max) {
     return scores.length && scores.every(n => valid(n, max)) ? scores.reduce((sum, n) => sum + n, 0) / scores.length : null;
   }
-  function attendance(total, attended) {
-    return Number.isSafeInteger(total) && total > 0 && Number.isSafeInteger(attended) && valid(attended, total)
-      ? 10 * attended / total : null;
+  function attendance(total, attended, madeUp = 0) {
+    if (!Number.isSafeInteger(total) || total <= 0 ||
+        !Number.isSafeInteger(attended) || !valid(attended, total) ||
+        !Number.isSafeInteger(madeUp) || !valid(madeUp, total - attended)) return null;
+    return 10 * (attended + config.makeupWeight * madeUp) / total;
   }
   function semester(modules, classes, points) {
     return valid(modules,100) && valid(classes,10) && valid(points,10)

@@ -446,6 +446,7 @@
     if (had) pageIn($('kgHome'), 0);
   }
   function back() {
+    if (window.KsmuRatingGuide?.dismiss()) return;
     var prev = state.stack && state.stack.pop();
     if (prev && REOPEN[prev] && state.page) { state.noPush = true; try { REOPEN[prev](); } finally { state.noPush = false; } return; }
     goHome(false);
@@ -453,6 +454,10 @@
   /* кнопка «назад» браузера/телефона: та же логика, а запись в истории возвращаем, пока есть куда идти назад */
   function onPop() {
     if (!state.page) return;
+    if (window.KsmuRatingGuide?.dismiss()) {
+      try { history.pushState({ kg: state.page }, ''); } catch (e) {}
+      return;
+    }
     if (state.stack && state.stack.length) { back(); try { history.pushState({ kg: state.page }, ''); } catch (e) {} }
     else goHome(true);
   }
