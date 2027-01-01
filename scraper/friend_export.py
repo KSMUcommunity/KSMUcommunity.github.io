@@ -76,6 +76,31 @@ def grid_event(e, short_names):
     }
 
 
+def cycle_dates(value, source):
+    """Только интервал подразумевает рабочие дни. В списке каждая дата явная."""
+    if isinstance(value, dt.date):
+        value = value.strftime("%d.%m.%Y")
+    days = set()
+    for item in re.split(r"[,;\n]+", str(value).strip()):
+        parts = re.split(r"[-–—−]", item.strip())
+        if len(parts) > 2:
+            raise ValueError(f"{source}: {value!r}")
+        try:
+            dates = [dt.datetime.strptime(x.strip(), "%d.%m.%Y").date() for x in parts]
+        except ValueError as exc:
+            raise ValueError(f"{source}: не разобраны даты {value!r}") from exc
+        a, b = dates[0], dates[-1]
+        if a == b:
+            if a.isoformat() in HOLIDAYS:
+                print(f"::warning::{source}: явно назначен праздник {a}")
+            days.add(a)
+        elif a < b:
+            days.update(P.daterange_weekdays(a, b))
+        else:
+            raise ValueError(f"{source}: обратный интервал {value}")
+    return sorted(days)
+
+
 def parse_cycles(path, wanted, short_names):
     """Циклы: блок = строка с дисциплиной + строки-продолжения с отдельными датами."""
     wb = openpyxl.load_workbook(path, data_only=True)
@@ -101,60 +126,62 @@ def parse_cycles(path, wanted, short_names):
                 for cc in range(rng.min_col, rng.max_col + 1):
                     merged[(rr, cc)] = top
 
-        def flush():
-            if block and grp in wanted:
-                out.setdefault(grp, []).append(block)
-
+        # Объединённое поле количества задаёт границы блока независимо
+        # от того, повторяется ли название дисциплины в продолжении.
+        count_rows = {}
+        for rng in ws.merged_cells.ranges:
+            if cn is not None and rng.min_col == cn + 1:
+                for r in range(rng.min_row, rng.max_row + 1):
+                    count_rows[r] = (rng.min_row, rng.max_row)
+        totals = {}
         for row in ws.iter_rows(min_row=hdr_row + 1):
-            v = [merged.get((c.row, c.column), c.value) if c.value is None else c.value for c in row]
-            get = lambda i: v[i] if i is not None and i < len(v) else None  # noqa: E731
             r = row[0].row
+
+            def get(i):
+                if i is not None:
+                    return merged.get((r, i + 1), row[i].value)
+
             if get(cg) and re.match(r"^\d{3,5}", clean(get(cg))):
-                flush()
-                grp, block = clean(get(cg)), None
+                current = clean(get(cg))
+                if current != grp:
+                    grp, block = current, None
+            if grp not in wanted:
+                continue
             dates = get(cdt)
-            if get(cd):
-                flush()
-                block = None
-                if dates in (None, ""):
-                    continue
-                if isinstance(dates, str) and len(re.findall(r"\d{2}\.\d{2}\.\d{4}", dates)) >= 2:
-                    a, b = re.findall(r"\d{2}\.\d{2}\.\d{4}", dates)[:2]
-                    d1, d2 = to_date(a), to_date(b)
-                else:
-                    d1 = d2 = to_date(dates)
-                if not d1:
-                    continue
-                loc = ", ".join(clean(x) for x in (get(cl), get(cr)) if x)
-                cnt = get(cn)
-                block = {"row": r, "title": clean(get(cd)), "teacher": clean(get(cp)) if get(cp) else "",
-                         "location": loc, "d1": d1, "d2": d2, "start": fmt_time(get(cs)), "end": fmt_time(get(ce)),
-                         "count": int(cnt) if str(cnt or "").strip().isdigit() else None}
-            elif block and dates not in (None, ""):
-                rng = re.findall(r"\d{2}\.\d{2}\.\d{4}", dates) if isinstance(dates, str) else []
-                if len(rng) >= 2:  # та же дисциплина, новый диапазон дат — отдельный блок
-                    flush()
-                    prev = block
-                    cnt = get(cn)
-                    loc = ", ".join(clean(x) for x in (get(cl), get(cr)) if x) or prev["location"]
-                    block = {**prev, "row": r, "d1": to_date(rng[0]), "d2": to_date(rng[1]),
-                             "teacher": clean(get(cp)) if get(cp) else prev["teacher"], "location": loc,
-                             "start": fmt_time(get(cs)) or prev["start"], "end": fmt_time(get(ce)) or prev["end"],
-                             "count": int(cnt) if str(cnt or "").strip().isdigit() else None}
-                else:
-                    d = to_date(dates)
-                    if d and d > block["d2"]:
-                        block["d2"] = d
-        flush()
+            if dates in (None, "") and not get(cd):
+                continue
+            source = f"{path} / {ws.title} / {grp} / строка {r}"
+            if not dates or not (get(cd) or block):
+                raise ValueError(f"{source}: нет даты или дисциплины")
+            days = cycle_dates(dates, source)
+            if not days or any(not 1 <= week_of(d) <= MAX_WEEK for d in days):
+                raise ValueError(f"{source}: нет учебных дат или выход за пределы семестра")
+            prev = block if block and not row[cd].value else {}
+            loc = ", ".join(clean(x) for x in (get(cl), get(cr)) if x)
+            first, last = count_rows.get(r, (r, r))
+            cnt = get(cn)
+            if cnt is None and prev:
+                first, last, cnt = prev["first"], r, prev["count"]
+            count = int(cnt) if cnt is not None else None
+            block = {"row": r, "first": first, "count": count, "days": days,
+                     "title": clean(get(cd) or prev["title"]),
+                     "teacher": clean(get(cp)) if get(cp) else prev.get("teacher", ""),
+                     "location": loc or prev.get("location", ""),
+                     "d1": days[0], "d2": days[-1],
+                     "start": fmt_time(get(cs)) or prev.get("start"),
+                     "end": fmt_time(get(ce)) or prev.get("end")}
+            if not block["start"] or not block["end"] or block["start"] >= block["end"]:
+                raise ValueError(f"{source}: неверное время")
+            totals[grp, first] = (last, count, totals.get((grp, first), (0, 0, 0))[2] + len(days))
+            out.setdefault(grp, []).append(block)
+        for (g, first), (last, count, actual) in totals.items():
+            if count is not None and actual != count:
+                raise ValueError(f"{path} / {ws.title} / {g} / строки {first}–{last}: план {count}, получено {actual}")
     res = {}
     for g, blocks in out.items():
         for b in blocks:
-            days = [b["d1"] + dt.timedelta(days=i) for i in range((b["d2"] - b["d1"]).days + 1)]
-            weeks = sorted({week_of(d) for d in days if d.weekday() < 5 and 1 <= week_of(d) <= MAX_WEEK})
-            if not weeks:
-                continue
-            weekdays = sorted({d.weekday() for d in days if d.weekday() < 5})
-            for wd in weekdays:
+            for wd in sorted({d.weekday() for d in b["days"]}):
+                weeks = sorted({week_of(d) for d in b["days"] if d.weekday() == wd})
                 ev = {"day": wd, "start": b["start"], "end": b["end"], "row": b["row"],
                       "subject": b["title"], "fullSubject": b["title"], "lecture": False,
                       "teacher": b["teacher"], "location": b["location"], "shortLocation": b["location"],
@@ -179,15 +206,29 @@ def export(raw: Path, template: dict, out: Path, all_groups: bool = True):
             if e.get("fullSubject") and e.get("subject") and e["subject"] != e["fullSubject"]:
                 short_names[e["fullSubject"]] = e["subject"]
     manifest = json.loads((raw / "manifest.json").read_text("utf-8"))
+    import semester_auto
+    manifest = [m for m in manifest if prog_of(m["prog"]) and m["fn"].lower().endswith(".xlsx")]
+    det = semester_auto.detect(raw, manifest)
+    if not det or det["title"] != SEMESTER["title"] or abs((dt.date.fromisoformat(det["week1"]) - WEEK1).days) > 28:
+        raise ValueError(f"Источники не соответствуют семестру {SEMESTER['title']}")
+    required = {(meta["program"], meta["course"], "cycle" if e["lessonType"] == "cycle" else "grid")
+                for g, meta in template["groupMeta"].items() for e in template["groups"][g]}
+    covered = set()
     result = {g: [] for g in groups_wanted}
     used_sources = {}
     new_meta = {}  # группы, которых ещё нет на сайте: program/course
+    parsed = {}
+    for m in manifest:
+        try:
+            parsed[m["fn"]] = parse_file(raw / m["fn"])
+        except ValueError as exc:
+            raise ValueError(f"{m['fn']}: {exc}") from exc
     if all_groups:  # сначала узнаём все группы нужных направлений
         for m in manifest:
             prog = prog_of(m["prog"])
             if not prog or not m["fn"].lower().endswith(".xlsx"):
                 continue
-            _, res, _ = parse_file(raw / m["fn"])
+            _, res, _ = parsed[m["fn"]]
             for g, v in res.items():
                 if g not in groups_wanted:
                     nm = new_meta.setdefault(g, {"program": prog, "course": str(v["course"] or "1")})
@@ -204,22 +245,32 @@ def export(raw: Path, template: dict, out: Path, all_groups: bool = True):
         path = raw / m["fn"]
         first = openpyxl.load_workbook(path, read_only=True).worksheets[0]
         is_cycle = "ЦИКЛ" in str(first["B2"].value or "").upper()
+        first.parent.close()
         if is_cycle:
             part = parse_cycles(path, groups_wanted, short_names)
+            for g in part:
+                meta = template["groupMeta"].get(g) or new_meta[g]
+                covered.add((prog_of(m["prog"]), meta["course"], "cycle"))
             for g, evs in part.items():
                 result[g].extend(evs)
                 used_sources.setdefault(g, m["fn"])
             continue
-        _, res, _ = parse_file(path)
+        _, res, _ = parsed[m["fn"]]
         for g, v in res.items():
             if g in groups_wanted:  # «пустые» группы тоже разбираем: раньше они скрывались навсегда (1103/1203/1303)
+                if v["events"]:
+                    meta = template["groupMeta"].get(g) or new_meta[g]
+                    covered.add((prog_of(m["prog"]), meta["course"], "grid"))
                 for e in v["events"]:
+                    if not e.get("w"):
+                        raise ValueError(f"{path} / {g} / строка {e.get('row')}: не определены недели")
                     only = re.search(r"\{гр\.?\s*([^}]*)\}", e.get("tf") or e.get("t", ""))
                     if only and g not in [x.strip() for x in only.group(1).split(",")]:
                         continue  # занятие только для перечисленных групп
                     result[g].append(grid_event(e, short_names))
                 used_sources.setdefault(g, m["fn"])
-    problems, gone = [], []
+    problems = [f"Нет источника: {prog}, курс {course}, {kind}" for prog, course, kind in sorted(required - covered)]
+    gone = []
     for g in groups_wanted:
         if g in dev_groups and not any(e["weeks"] for e in result[g]):
             result[g] = []  # группа была пустой и в источнике по-прежнему нет занятий — остаётся «в разработке»
@@ -298,23 +349,26 @@ def write_site_data(payload, out):
     """Для сайта: лёгкий schedule-data.js (список групп, направления, семестр, версии файлов)
     и data/g/<группа>.js с расписанием одной группы — сайт грузит только свою группу (~35 КБ вместо 8 МБ).
     schedule.json (все группы целиком) пишется отдельно — его читают бот и экспорт."""
-    import hashlib, shutil
+    import base64, hashlib, shutil
     J = lambda v: json.dumps(v, ensure_ascii=False, separators=(",", ":"))
     gdir = out / "data" / "g"
     if gdir.exists():
         shutil.rmtree(gdir)
     gdir.mkdir(parents=True)
-    vers = {}
+    vers, integrity = {}, {}
     for gid, events in payload["groups"].items():
         body = J(events)
         vers[gid] = hashlib.sha1(body.encode("utf-8")).hexdigest()[:8]
-        (gdir / group_file(gid)).write_text(
+        target = gdir / group_file(gid)
+        target.write_text(
             "KGMU_EMBEDDED_GROUPS[" + J(gid) + "]=" + body + ";KGMU_LOADED[" + J(gid) + "]=1;\n", "utf-8")
+        integrity[gid] = "sha256-" + base64.b64encode(hashlib.sha256(target.read_bytes()).digest()).decode()
     (out / "schedule-data.js").write_text(
         "/* Список групп и служебные данные; расписание каждой группы — в data/g/<группа>.js. Собрано автоматически. */\n"
         "window.KGMU_EMBEDDED_GROUPS=" + J({g: [] for g in payload["groups"]}) + ";\n"
         "window.KGMU_LOADED={};\n"
         "window.KGMU_GROUP_V=" + J(vers) + ";\n"
+        "window.KGMU_INTEGRITY=" + J(integrity) + ";\n"
         # группы без занятий — сайт показывает заставку «В разработке» (раньше список был вписан в index.html)
         "window.KGMU_DEV_GROUPS=" + J(sorted(g for g, ev in payload["groups"].items() if not ev)) + ";\n"
         "window.KGMU_DATA_UPDATED=" + J(payload.get("updated")) + ";\n"

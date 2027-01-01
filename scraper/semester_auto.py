@@ -68,14 +68,21 @@ def detect(raw: Path, manifest):
     """{'title', 'week1', 'share', 'how'} по скачанным файлам или None."""
     labels, cycle_dates = Counter(), []
     xl = [m for m in manifest if m["fn"].lower().endswith(".xlsx")]
+    seen = set()
     for m in xl:
+        key = m["fn"].casefold()
+        if key in seen or (m.get("tok") and m["tok"] in seen):
+            raise ValueError(f"Повторный источник: {m['fn']}")
+        seen.update((key, m.get("tok")))
         try:
             wb = openpyxl.load_workbook(raw / m["fn"], read_only=True)
-        except Exception:  # noqa: BLE001
-            continue
+        except Exception as exc:
+            raise ValueError(f"Не читается {m['fn']}") from exc
         ws = wb.worksheets[0]
         head = " ".join(str(v) for row in ws.iter_rows(min_row=1, max_row=6, values_only=True) for v in row if v)
         lm = LABEL_RE.search(head)
+        if not lm:
+            raise ValueError(f"Не определён семестр: {m['fn']}")
         if lm:
             labels[(lm.group(1).lower(), int(lm.group(2)), int(lm.group(3)))] += 1
         if "ЦИКЛ" in str(ws["B2"].value or "").upper():
@@ -88,7 +95,9 @@ def detect(raw: Path, manifest):
     if not labels:
         return None
     (season, y1, y2), n = labels.most_common(1)[0]
-    share = n / max(1, sum(labels.values()))
+    if n != len(xl):
+        raise ValueError(f"Смешаны семестры: {dict(labels)}")
+    share = n / len(xl)
     # окно, в котором может начаться семестр
     if season == "осенний":
         lo, hi, rule = dt.date(y1, 8, 15), dt.date(y1, 9, 20), dt.date(y1, 9, 1)

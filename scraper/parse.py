@@ -49,7 +49,12 @@ def clean(s):
     return re.sub(r"\s+", " ", str(s)).strip()
 
 
+def normalize_ranges(s):
+    return re.sub(r"(?<=\d)\s*[-–—−]\s*(?=\d)", "-", s)
+
+
 def parse_weeks(s):
+    s = normalize_ranges(s)
     out = set()
     for part in s.split(","):
         part = part.strip()
@@ -81,7 +86,7 @@ def split_parens(s):
 
 def parse_entry(text, has_weeks=True):
     """'Лекция: Химия (2-16) Иванов И.И. (НУК, ауд. 3)' -> dict."""
-    t = clean(text)
+    t = normalize_ranges(clean(text))
     kind = "pr"
     m = re.match(r"^Лекция\s*[:.]?\s*", t, re.I)
     lec_prefix = bool(m)
@@ -258,9 +263,11 @@ def parse_grid_sheet(ws, week=None):
             r2, c2 = merges.get((r, col), (r, col))
             end_row = max([x for x in range(r, r2 + 1) if x in day_rows_set] or [r])
             s, e = times[r][0], times.get(end_row, times[r])[1]
-            if not s or not e:
-                continue
             targets = [groups[cc] for cc in range(col, c2 + 1) if cc in groups]
+            if not targets:
+                continue
+            if not s or not e or s >= e:
+                raise ValueError(f"{ws.title} / {targets} / строка {r}: неверное время")
             for part in split_multi(v):
                 ev = parse_entry(part)
                 ev.update({"d": day, "s": s, "e": e, "row": r})

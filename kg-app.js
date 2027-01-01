@@ -300,7 +300,7 @@
     haptic('sel');
     state.open = null;
     var key = addDays(state.date, state.week ? n * 7 : n);
-    if (!state.week && dow(key) === 6) key = addDays(key, n > 0 ? 1 : -1);
+    if (!state.week && dow(key) === 6 && !lessonsFor(key).length) key = addDays(key, n > 0 ? 1 : -1);
     selectScheduleDay(key);
     render(n);
   }
@@ -508,11 +508,9 @@
     return [p ? plural(p, 'пара', 'пары', 'пар') : '', c ? plural(c, 'цикл', 'цикла', 'циклов') : ''].filter(Boolean).join(' · ');
   }
   /* подгруппы показываем только тем группам, у которых они есть в расписании */
-  var subCache = {};
-  function hasSubgroups() {
-    var g = typeof selectedStudyGroup !== 'undefined' ? selectedStudyGroup : '';
-    if (!(g in subCache)) { try { subCache[g] = (EVENT_DATA || []).some(function (e) { return e.subgroup; }); } catch (e) { subCache[g] = true; } }
-    return subCache[g] || (typeof group !== 'undefined' && group !== 'all');
+  function hasSubgroups() { return subgroupIds().length > 1; }
+  function subgroupOptions(profile) {
+    return subgroupIds().map(v => [v, v === 'all' ? 'Все' : v + (profile ? '-я' : '')]);
   }
   function kv(k) { var c = CXK[k] || CXK.pr; return '--k1:' + c[0] + ';--k2:' + c[1]; }
   function kIco(k, s) { return '<span class="cx-ki' + (s ? ' s' : '') + '" style="' + kv(k) + '" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (CXI[k] || CXI.pr) + '</svg></span>'; }
@@ -665,14 +663,15 @@
   }
   /* компьютер: краткий обзор недели справа от главной карточки */
   function cxGlance(t) {
-    var mon = addDays(t, dow(t) === 6 ? 1 : -dow(t)), h = '', wn = dateWeek(mon);
-    for (var i = 0; i < 6; i++) {
+    var mon = addDays(t, dow(t) === 6 && !lessonsFor(t).length ? 1 : -dow(t)), h = '', wn = dateWeek(mon);
+    for (var i = 0; i < 7; i++) {
+      if (i === 6 && !lessonsFor(addDays(mon, i)).length) continue;
       var k = addDays(mon, i), sl = liveOf(k);
       var ends = sl.length ? sl.reduce(function (m, x) { return Math.max(m, mins(x[0].end)); }, 0) : 0;
       h += '<button type="button" class="cx-wg gl' + (k === t ? ' t' : '') + (sl.length ? '' : ' off') + '" data-cx="day" data-d="' + k + '"><span class="cx-wgd"><small>' + DOWS[i] + '</small><b>' + parseISO(k).getDate() + '</b></span>' +
         '<span class="cx-wgl"><b>' + (sl.length ? esc(countLabel(sl)) : (lessonsFor(k).length ? 'Пары отменены' : 'Пар нет')) + '</b>' + (sl.length ? '<small>' + esc(sl[0][0].start) + ' – ' + hm(ends) + '</small>' : '') + '</span>' + ic('chev') + '</button>';
     }
-    return '<div class="cx-sh"><h2>' + (dow(t) === 6 ? 'Следующая неделя' : 'Эта неделя') + (wn >= 1 && wn <= LAST_WEEK ? ' <small>· ' + wn + '-я</small>' : '') + '</h2><button type="button" data-cx="week" data-d="' + (dow(t) === 6 ? mon : t) + '">Сетка недели ›</button></div><div class="cx-rows cx-glance">' + h + '</div>';
+    return '<div class="cx-sh"><h2>' + (dow(t) === 6 && !lessonsFor(t).length ? 'Следующая неделя' : 'Эта неделя') + (wn >= 1 && wn <= LAST_WEEK ? ' <small>· ' + wn + '-я</small>' : '') + '</h2><button type="button" data-cx="week" data-d="' + (dow(t) === 6 && !lessonsFor(t).length ? mon : t) + '">Сетка недели ›</button></div><div class="cx-rows cx-glance">' + h + '</div>';
   }
   /* мастер расписания: календарь на ближайшем учебном дне + форма изменения пары из старого приложения */
   function openWizard() {
@@ -693,7 +692,7 @@
     var isNow = isT && live && mins(e.start) <= now && now < mins(e.end), past = isT && mins(e.end) <= now;
     var flag = (s.find(function (x) { return x.changeFlag; }) || {}).changeFlag || '';
     var teachers = []; s.forEach(function (x) { if (x.teacher && teachers.indexOf(x.teacher) < 0) teachers.push(x.teacher); });
-    var sub = s.length > 1 && s.some(function (x) { return x.subgroup; }) ? 'обе подгруппы' : (e.subgroup ? e.subgroup + '-я подгруппа' : '');
+    var sub = s.length > 1 && s.some(function (x) { return x.subgroup; }) ? 'подгруппы' : (e.subgroup ? e.subgroup + '-я подгруппа' : '');
     var chips = '', seenP = {};
     s.forEach(function (x) { var p = placeOf(x); if (p.chip && !seenP[p.chip]) { seenP[p.chip] = 1; chips += p.url ? '<a class="cx-chip" href="' + esc(p.url) + '" target="_blank" rel="noopener" title="Открыть на карте">' + ic('pin') + esc(p.chip) + '</a>' : '<span class="cx-chip">' + esc(p.chip) + '</span>'; } });
     if (FLAG[flag]) chips = '<span class="cx-chip r">' + FLAG[flag] + '</span>' + chips;
@@ -752,7 +751,11 @@
       return '<button type="button" class="cx-d' + (k === key ? ' sel' : '') + (k === t ? ' t' : '') + (n ? '' : ' off') + '" data-cx="date" data-d="' + k + '"' + (k === key ? ' aria-current="true"' : '') + ' aria-label="' + DOW[dow(k)] + ', ' + parseISO(k).getDate() + ' ' + MON[parseISO(k).getMonth()] + '"><small>' + DOWS[dow(k)] + '</small><b>' + parseISO(k).getDate() + '</b><i>' + new Array(Math.min(n, 5) + 1).join('<em></em>') + '</i></button>';
     }).join('');
     var g = typeof group !== 'undefined' ? String(group) : 'all';
-    var sgB = !hasSubgroups() ? '' : '<div class="cx-sg" role="group" aria-label="Подгруппа">' + [['all', 'Все'], ['1', '1'], ['2', '2']].map(function (o) { return '<button type="button" data-cx="sg" data-v="' + o[0] + '" aria-pressed="' + (g === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div>';
+    var unresolved = amendments.filter(a => days.includes(a.date) || days.includes(a.targetDate))
+      .filter(a => !amendmentSource(a));
+    var warning = unresolved.length ? '<div class="cx-empty gl" role="status">Не удалось сопоставить изменения с расписанием. Уточните у старосты даты ' +
+      esc([...new Set(unresolved.map(a => a.date))].join(', ')) + '.</div>' : '';
+    var sgB = !hasSubgroups() ? '' : '<div class="cx-sg" role="group" aria-label="Подгруппа">' + subgroupOptions(false).map(function (o) { return '<button type="button" data-cx="sg" data-v="' + o[0] + '" aria-pressed="' + (g === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div>';
     var live = slots.filter(function (s) { return s.some(isLive); });
     var sub = [live.length ? countLabel(live) + ' · ' + live[0][0].start + ' – ' + live[live.length - 1][0].end : 'Пар нет', w >= 1 && w <= LAST_WEEK ? w + ' неделя' : w > LAST_WEEK ? 'вне семестра' : 'до начала семестра'].join(' · ');
     var d = parseISO(key);
@@ -762,14 +765,14 @@
     if (board) {
       var wl = [], wn = 0; days.forEach(function (k) { var s = liveOf(k); wn += s.length; });
       var thisWeek = addDays(t, -dow(t)) === days[0];
-      var h0 = '<section class="cx-dh gl"><div class="cx-dt"><div><h1>' + (w >= 1 && w <= LAST_WEEK ? w + '-я неделя' : 'Неделя') + ' · ' + rangeLabel(days[0], days[days.length - 1]) + '</h1><p>' +
+      var h0 = warning + '<section class="cx-dh gl"><div class="cx-dt"><div><h1>' + (w >= 1 && w <= LAST_WEEK ? w + '-я неделя' : 'Неделя') + ' · ' + rangeLabel(days[0], days[days.length - 1]) + '</h1><p>' +
         esc([wn ? plural(wn, 'занятие', 'занятия', 'занятий') : 'Занятий нет', w > LAST_WEEK ? 'вне опубликованного расписания' : w < 1 ? 'до начала семестра' : ''].filter(Boolean).join(' · ')) + '</p>' +
         (!thisWeek ? '<button type="button" class="cx-today" data-cx="' + (homeWeek ? 'homeweektoday' : 'day') + '" data-d="' + t + '">' + ic('left') + 'К текущей неделе</button>' : '') + '</div><div class="cx-dtr">' + sgB + vw + '</div></div>' +
         '<div class="cx-wk cx-wk-b"><button type="button" data-cx="wk" data-n="-7" aria-label="Предыдущая неделя">' + ic('left') + '<span>Пред. неделя</span></button><button type="button" data-cx="wk" data-n="7" aria-label="Следующая неделя"><span>След. неделя</span>' + ic('right') + '</button></div></section>';
       if (!wn && (w < 1 || w > LAST_WEEK)) return h0 + '<div class="cx-empty gl"><b>Нет расписания на эту неделю</b>Опубликованы недели 1–' + LAST_WEEK + ': ' + dayMonth(semBounds(key).start) + ' – ' + dayMonth(semBounds(key).end) + '</div>' + cxFoot();
       return h0 + cxBoard(days, t, now, key) + cxLegend() + cxFoot();
     }
-    var h = '<section class="cx-dh gl"><div class="cx-dt"><div><h1 tabindex="-1">' + dayLabel(key) + ', ' + d.getDate() + ' ' + MON[d.getMonth()] + '</h1><p>' + esc(sub) + '</p>' + (key !== t ? '<button type="button" class="cx-today" data-cx="day" data-d="' + t + '">' + ic('left') + 'К сегодня</button>' : '') + '</div><div class="cx-dtr">' + sgB + vw + '</div></div>' +
+    var h = warning + '<section class="cx-dh gl"><div class="cx-dt"><div><h1 tabindex="-1">' + dayLabel(key) + ', ' + d.getDate() + ' ' + MON[d.getMonth()] + '</h1><p>' + esc(sub) + '</p>' + (key !== t ? '<button type="button" class="cx-today" data-cx="day" data-d="' + t + '">' + ic('left') + 'К сегодня</button>' : '') + '</div><div class="cx-dtr">' + sgB + vw + '</div></div>' +
       '<div class="cx-wk"><button type="button" data-cx="wk" data-n="-7" aria-label="Предыдущая неделя">' + ic('left') + '</button><div class="cx-days" style="grid-template-columns:repeat(' + days.length + ',minmax(0,1fr))">' + chips + '</div><button type="button" data-cx="wk" data-n="7" aria-label="Следующая неделя">' + ic('right') + '</button></div></section>';
     if (!slots.length) {
       return h + '<div class="cx-empty gl"><b>' + (dow(key) === 6 ? 'Воскресенье' : w < 1 || w > LAST_WEEK ? 'Нет расписания на эту дату' : 'Пар нет') + '</b>' + (w >= 1 && w <= LAST_WEEK ? (desk() ? 'Выберите другой день недели' : 'Свайпните или выберите другой день') : 'Опубликованы недели 1–' + LAST_WEEK + ': ' + dayMonth(semBounds(key).start) + ' – ' + dayMonth(semBounds(key).end)) + '</div>' + cxFoot();
@@ -1234,7 +1237,7 @@
     var name = u ? (u.name || (u.username ? '@' + u.username : 'Студент')) : mu ? mu.email : 'Гость';
     var h = '<div class="cx-prof gl"><div class="kg-ava">' + esc((name.replace('@', '')[0] || '?').toUpperCase()) + '</div><div class="kg-prof-t"><small>' + esc(r ? ROLE[r] : 'Студент') + '</small><b>' + esc(name) + '</b><span>Группа ' + esc(g) + (groupCaption(g) ? ' · ' + esc(groupCaption(g)) : '') + '</span></div></div>' +
       '<div class="kg-lbox">' + row('Сменить группу', esc(g), 'group') + '</div>' +
-      '<div class="kg-lt">Настройки</div><div class="kg-lbox kg-pad">' + (hasSubgroups() ? '<div class="cx-lab">Подгруппа</div>' + seg('sub', [['all', 'Обе'], ['1', '1-я'], ['2', '2-я']], typeof group !== 'undefined' ? group : 'all') : '') +
+      '<div class="kg-lt">Настройки</div><div class="kg-lbox kg-pad">' + (hasSubgroups() ? '<div class="cx-lab">Подгруппа</div>' + seg('sub', subgroupOptions(true), typeof group !== 'undefined' ? group : 'all') : '') +
       '<div class="cx-lab">Тема</div>' + seg('theme', [['system', 'Авто'], ['light', 'Светлая'], ['dark', 'Тёмная']], theme) + '</div>' +
       '<button type="button" class="cx-row gl" data-language>' + gIco('book', '#B7D3A8', '#4F7D3A') + '<div><b lang="en">English</b><span>Язык интерфейса</span></div><div class="tm">' + ic('chev') + '</div></button>' +
       (botName() ? '<div class="kg-lbox">' + row('Напоминания о парах', 'в боте', 'bot') + '</div>' : '') +

@@ -7,9 +7,7 @@
     python scraper/new_semester.py --title "Весна 2026/27" --week1 2027-02-08 --weeks 18
     python scraper/new_semester.py --auto            # взять семестр из шапки свежих Excel-файлов КГМУ
 
-Скрипт только записывает scraper/semester.json. Расписание затем собирает update_friend.py:
-он видит, что семестр сменился, и пересобирает все группы с нуля (группы без занятий в новом
-семестре убираются, новые группы добавляются).
+Настройки устанавливаются вместе с проверенными данными.
 """
 import argparse
 import datetime as dt
@@ -55,32 +53,6 @@ def check(title, week1, weeks):
     return d
 
 
-def write(title, week1, weeks, holidays=None):
-    d = check(title, week1, weeks)
-    sem = {"title": title, "week1": week1, "weeks": weeks,
-           "holidays": holidays if holidays is not None else default_holidays(d, weeks)}
-    old = load() if SEM_FILE.exists() else {}
-    SEM_FILE.write_text(json.dumps(sem, ensure_ascii=False, indent=1) + "\n", "utf-8")
-    if old.get("week1") != week1:
-        print(f"✓ Новый семестр: {title}, неделя 1 = {week1}, недель: {weeks} (было: {old.get('title')}, {old.get('week1')})")
-    else:
-        print(f"✓ Семестр уточнён: {title}, недель: {weeks}")
-    return sem
-
-
-def auto():
-    """Семестр по шапке Excel-файлов КГМУ и датам циклов (то же, что делает автообновление)."""
-    sys.path.insert(0, str(HERE))
-    from build import fetch_all  # noqa: E402
-    import semester_auto  # noqa: E402
-    raw = HERE.parent / "raw"
-    det = semester_auto.detect(raw, fetch_all(raw))
-    if not det:
-        sys.exit("Не удалось определить семестр по файлам КГМУ — укажите --title и --week1 вручную")
-    print(f"По файлам КГМУ: {det['title']}, 1-я неделя с {det['week1']} ({det['how']})")
-    return det["title"], det["week1"]
-
-
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--title", help="Название, например «Весна 2026/27»")
@@ -88,10 +60,7 @@ if __name__ == "__main__":
     ap.add_argument("--weeks", type=int, help="Число учебных недель (по умолчанию как сейчас)")
     ap.add_argument("--auto", action="store_true", help="Определить название и 1-ю неделю по файлам КГМУ")
     a = ap.parse_args()
-    cur = load()
-    if a.auto:
-        t, w1 = auto()
-        a.title, a.week1 = a.title or t, a.week1 or w1
-    if not a.week1:
-        sys.exit("Укажите --week1 (или --auto)")
-    write(a.title or cur["title"], a.week1, a.weeks or cur["weeks"])
+    if not (a.week1 or a.auto):
+        ap.error("Укажите --week1 или --auto")
+    from update_friend import update
+    update(a)
