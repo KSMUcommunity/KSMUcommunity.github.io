@@ -80,6 +80,11 @@
         : l('баллов на экзамене, чтобы получить итоговый рейтинг ','exam points to reach a final rating of ') + fmt(last.target) }];
     items.push({ t:'text', c:'#6E7C9A', text: l('Баллы за семестр: ','Semester points: ') + fmt(last.base,true) +
       (no ? '' : '\n' + l('Максимальный итоговый рейтинг: ','Maximum final rating: ') + fmt(last.max,true)) });
+    if (last.makeup) items.push({ t:'note', text: last.hoursMode
+      ? l('В прогнозе каждый отработанный час учтён как 0,5 часа. Уточните порядок зачёта на кафедре.',
+          'Each made-up hour counts as half an hour in this estimate. Check with your department.')
+      : l('В прогнозе каждое отработанное занятие учтено как 0,5 занятия. Уточните порядок зачёта на кафедре.',
+          'Each make-up class counts as half a class in this estimate. Check with your department.') });
     items.push({ t:'note', text: l('Расчёт по балльно-рейтинговой системе КГМУ, носит информационный характер.','Based on the KSMU points and rating system; for information only.') });
     window.kgShareCard({ file:'reyting', alt: l('Результат калькулятора рейтинга','Rating calculator result'),
       kicker: l('Калькулятор рейтинга','Rating calculator'), title: no ? l('Цель недостижима','Target unreachable') : l('Сколько нужно на экзамене','Required exam score'),
@@ -180,7 +185,7 @@
         l('Это математический минимум. Для сдачи экзамена ориентируйтесь на отдельный порог ',
           'This is the mathematical minimum. For passing the exam, use the separate threshold of ') + r.config.examPass +
         l(' баллов и уточните его на кафедре.',' points and confirm it with your department.') + '</p>';
-      last = { required, target, base, max };
+      last = { required, target, base, max, makeup: !direct && made > 0, hoursMode };
       if (window.kgShareCard) body += '<button type="button" class="cx-mbtn cx-shb kr-share" data-krshare="1">' + l('Поделиться результатом','Share result') + '</button>';
     }
     const result = q('#krResult');

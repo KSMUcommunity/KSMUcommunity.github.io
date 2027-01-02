@@ -19,7 +19,7 @@ from build import fetch_all  # noqa: E402
 import friend_export as FE  # noqa: E402
 import semester_auto as SA  # noqa: E402
 
-MIN_SHARE = 0.7      # доля файлов КГМУ, которые уже относятся к новому семестру
+import release
 MIN_WEEKS, MAX_WEEKS = 18, 26
 
 
@@ -42,9 +42,6 @@ def switch_semester(raw, manifest, template, out):
     det = SA.detect(raw, manifest)
     if not det or det["title"] == cur.get("title") or not SA.is_newer(det, cur):
         return None
-    if det["share"] < MIN_SHARE:
-        summary(f"Похоже, начинается {det['title']}, но новых файлов пока {int(det['share'] * 100)}% — жду остальные.")
-        return None
     if det.get("uncertain"):
         # дата начала по файлам сильно расходится с обычной — не угадываем: запуск красный, нужна ручная дата
         summary(f"⚠️ Начинается {det['title']}, но 1-ю неделю определить надёжно не удалось ({det['how']}). "
@@ -63,44 +60,45 @@ def switch_semester(raw, manifest, template, out):
     return payload, sem
 
 
-if __name__ == "__main__":
+def update(manual=None):
     template = json.loads((ROOT / "schedule.json").read_text("utf-8"))
     raw = ROOT / "raw"
     tmp = raw / "out"
     print("Скачиваю расписание КГМУ…")
     manifest = fetch_all(raw)
-    switched = switch_semester(raw, manifest, template, tmp)
+    manifest = [m for m in manifest if FE.prog_of(m["prog"])]
+    if manual:
+        det = SA.detect(raw, manifest)
+        if not det or (manual.auto and det.get("uncertain")):
+            raise ValueError("Нужна проверка начала семестра")
+        from new_semester import check
+        title = manual.title or det["title"]
+        week1 = manual.week1 or det["week1"]
+        weeks = manual.weeks or SA.load()["weeks"]
+        start = check(title, week1, weeks)
+        if week1 < SA.load()["week1"] and title != SA.load()["title"]:
+            raise ValueError("Возврат к предыдущему семестру")
+        sem = dict(title=title, week1=week1, weeks=weeks, holidays=SA.default_holidays(start, weeks))
+        FE.use_semester(sem)
+        switched = FE.export(raw, template, tmp), sem
+    else:
+        switched = switch_semester(raw, manifest, template, tmp)
+        if switched:
+            summary(f"Проверьте переход {template['semester']} → {switched[1]}. "
+                    f"Групп {len(template['groups'])} → {len(switched[0]['groups'])}. "
+                    "Для подтверждения запустите Run workflow с auto или датой.")
+            raise SystemExit(1)
     if switched:
         payload, sem = switched
     else:
         payload, sem = FE.export(raw, template, tmp), None
-    if payload["groups"] == template["groups"] and payload.get("semester") == template.get("semester"):
+    if not sem and all(payload[k] == template.get(k) for k in ("groups", "semester", "groupMeta", "programs")):
         print("Расписание не изменилось — файлы сайта не трогаю.")
         sys.exit(0)
     changed = [g for g in template["groups"] if payload["groups"].get(g) != template["groups"].get(g)]
     print(f"Изменилось расписание групп: {', '.join(changed)}")
-    # запись почти атомарная: сначала новые файлы групп целиком подменяют старую папку,
-    # потом schedule.json и последним schedule-data.js (он ссылается на файлы групп)
-    import shutil
-    g_dir, g_new, g_old = ROOT / "data" / "g", ROOT / "data" / "g.new", ROOT / "data" / "g.old"
-    shutil.rmtree(g_new, ignore_errors=True)
-    shutil.rmtree(g_old, ignore_errors=True)
-    shutil.copytree(tmp / "data" / "g", g_new)
-    if not any(g_new.glob("*.js")):
-        sys.exit("Нет файлов групп — сайт не обновляю")
-    if g_dir.exists():
-        g_dir.rename(g_old)
-    try:
-        g_new.rename(g_dir)
-    except Exception:
-        if g_old.exists() and not g_dir.exists():
-            g_old.rename(g_dir)  # откат: без data/g коммит удалил бы все файлы групп
-        raise
-    shutil.rmtree(g_old, ignore_errors=True)
-    for name in ("schedule.json", "schedule-data.js"):
-        part = ROOT / (name + ".part")
-        part.write_text((tmp / name).read_text("utf-8"), "utf-8")
-        os.replace(part, ROOT / name)
-    if sem:
-        SA.save(sem)  # настройку семестра сохраняем только вместе с успешно собранным расписанием
-    print("✓ schedule.json, schedule-data.js и data/g/ обновлены")
+    release.install(tmp, ROOT, sem or SA.load())
+
+
+if __name__ == "__main__":
+    update()
